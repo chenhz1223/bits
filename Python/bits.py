@@ -242,3 +242,13 @@ def run_shap_trees(trees,X,n_samples=0,use_abs=False,take_mean=False):
   shap_ints=trees.groupby(['posterior_sample','tree']).progress_apply(lambda tree: run_shap(tree,X))
   return shap_ints
 
+
+def get_correlation(tree_df):
+  n_nodes_df=tree_df.applymap(lambda x: len(x.tree_structure))
+  return ((n_nodes_df>3).sum(1)>0).sum()/n_nodes_df.shape[0]
+
+def interaction_matrix(tree_df):
+  n_nodes_df=tree_df.applymap(lambda x: len(x.tree_structure))
+  trees_shap_int = tree_df[(n_nodes_df>3).sum(1)>0].progress_applymap(return_shap_iteration)
+  interaction_matrices=trees_shap_int.apply(np.mean,axis=1)
+  return np.stack(interaction_matrices.tolist()).mean(0)
