@@ -25,8 +25,11 @@ run_shap_int <- function(tree_df, X, n_samples, avg_forest=T, combine_chains=T){
 }
 
 separate_data <- function(formula, data) {
-  response <- as.character(formula[[2]])
-  independent_terms <- attr(terms(formula, data = data), "term.labels")
+  formula_text <- as.character(formula)
+  formula_text <- gsub("bart\\((.*?)\\)", "\\1", formula_text, perl = TRUE)
+  new_formula <- as.formula(paste0(formula_text[2], formula_text[1], formula_text[3]))
+  response <- as.character(new_formula[[2]])
+  independent_terms <- attr(terms(new_formula, data = data), "term.labels")
   independent_terms <- independent_terms[!grepl("\\|", independent_terms, perl = TRUE)]
   dependent_matrix <- data[, response, drop = FALSE]
   independent_matrix <- data[, independent_terms, drop = FALSE]
@@ -35,9 +38,9 @@ separate_data <- function(formula, data) {
 
 calc.interaction <- function(formula, data, power = 2.5,
                              base = 0.5, n_trees = 50){
-  
-  X <- separate_data(formula,data)[[2]]
-  bart_model <- stan4bart(formula, data = data,
+  X_df <- separate_data(formula,data)[[2]]
+  X <- as.matrix(X_df)
+  bart_model <- stan4bart(formula = formula, data = data,
                           bart_args = list(power = power,
                           base = base, n_trees = n_trees))
   trees <- dbarts::extract(bart_model, "trees")
@@ -53,7 +56,8 @@ calc.interaction <- function(formula, data, power = 2.5,
   int.names<-var.int
   for (i in 1:ncol(var.int)){
     for (j in 1:nrow(var.int)){
-      int.names[i,j]<-paste("V",as.character(i),":V",as.character(j),sep="")
+      #int.names[i,j]<-paste("V",as.character(i),":V",as.character(j),sep="")
+      int.names[i,j]<-paste(as.character(names(X_df)[i])," V ",as.character(names(X_df)[j]),sep="")
     }
   }
   colnames(int.df)<-int.names[lower.tri(var.int)]
