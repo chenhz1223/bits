@@ -24,30 +24,19 @@ run_shap_int <- function(tree_df, X, n_samples, avg_forest=T, combine_chains=T){
   return(shap_ints)
 }
 
-create.formula <- function(data, outcome_variable, random_effect_column = NULL) {
-  predictor_variables <- setdiff(names(data), c(outcome_variable, random_effect_column))
-  if (is.null(random_effect_column)) {
-    formula <- as.formula(paste(outcome_variable, "~", paste(predictor_variables, collapse = "+")))
-  } else {
-    formula <- as.formula(paste(outcome_variable, "~", paste(predictor_variables, collapse = "+"), "+", 
-                               paste("(", 1, "|", random_effect_column, ")", sep = "")))
-  }
-  return(formula)
+separate_data <- function(formula, data) {
+  response <- as.character(formula[[2]])
+  independent_terms <- attr(terms(formula, data = data), "term.labels")
+  independent_terms <- independent_terms[!grepl("\\|", independent_terms, perl = TRUE)]
+  dependent_matrix <- data[, response, drop = FALSE]
+  independent_matrix <- data[, independent_terms, drop = FALSE]
+  return(list(dependent_matrix, independent_matrix))
 }
 
-extract.independent.variables <- function(data, outcome_variable, random_effect_column = NULL) {
-  independent_vars <- setdiff(names(data), c(outcome_variable, random_effect_column))
-  if (is.null(random_effect_column)) {
-    independent_vars <- independent_vars[!(independent_vars %in% outcome_variable)]
-  }
-  independent_matrix <- as.matrix(data[, independent_vars])
-  return(independent_matrix)
-}
-
-calc.interaction <- function(data, outcome_variable, random_effect_column = NULL, power = 2.5,
+calc.interaction <- function(formula, data, power = 2.5,
                              base = 0.5, n_trees = 50){
-  formula <- create.formula(data, outcome_variable, random_effect_column)
-  X <- extract.independent.variables(data, random_effect_column)
+  
+  X <- separate_data(formula,data)[[2]]
   bart_model <- stan4bart(formula, data = data,
                           bart_args = list(power = power,
                           base = base, n_trees = n_trees))
