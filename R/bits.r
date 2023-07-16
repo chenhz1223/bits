@@ -40,24 +40,27 @@ calc.interaction <- function(formula, data, power = 2.5,
                              base = 0.5, n_trees = 50){
   X_df <- separate_data(formula,data)[[2]]
   X <- as.matrix(X_df)
-  bart_model <- stan4bart(formula = formula, data = data,
-                          bart_args = list(power = power,
-                          base = base, n_trees = n_trees))
+  formula_tmp <- paste0(as.character(formula)[2], as.character(formula)[1],as.character(formula)[3])
+  eval(parse(text = paste0("bart_model <- stan4bart(formula=", formula_tmp, ",data,",
+                           "cores = 4, seed = 42, verbose = 1, ",
+                           "bart_args= list(power=", power, ",base=", base, ",n_trees=",n_trees, 
+                           ",keepTrees=T",
+                           "))")))
   trees <- dbarts::extract(bart_model, "trees")
   tree.df <- trees %>% group_by(chain,sample,tree) %>% 
-  mutate(n=n()) %>% ungroup() %>% group_by(chain,sample) %>%
-  mutate(posterior_sample = cur_group_id(),not_remove=any(n>3)) %>% ungroup() %>% filter(not_remove)
+    mutate(n=n()) %>% ungroup() %>% group_by(chain,sample) %>%
+    mutate(posterior_sample = cur_group_id(),not_remove=any(n>3)) %>% ungroup() %>% filter(not_remove)
   tree.df <- tree.df %>% mutate(tree_id = paste0(chain,"_",sample,"_",tree))
   shap.ints <- aperm(abind(py$run_shap_trees(tree.df,X),along=3),c(3,1,2))
-  shap.ints.final<-apply(array_reshape(shap.ints, c(dim(shap.ints)[1]/n_trees,n_trees,ncol(X),ncol(X))),c(1,3,4),mean)
-
+  print("Summarizing result")
+  shap.ints.final<-apply(array_reshape(shap.ints,
+                                       c(dim(shap.ints)[1]/n_trees,n_trees,ncol(X),ncol(X))),c(1,3,4),mean)
   var.int<-matrix(1:prod(dim(shap.ints.final)[2:3]),nrow=dim(shap.ints.final)[2],byrow=T)
   int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)]]
   int.names<-var.int
   for (i in 1:ncol(var.int)){
     for (j in 1:nrow(var.int)){
-      #int.names[i,j]<-paste("V",as.character(i),":V",as.character(j),sep="")
-      int.names[i,j]<-paste(as.character(names(X_df)[i])," V ",as.character(names(X_df)[j]),sep="")
+      int.names[i,j]<-paste(as.character(names(X_df)[i])," : ",as.character(names(X_df)[j]),sep="")
     }
   }
   colnames(int.df)<-int.names[lower.tri(var.int)]
