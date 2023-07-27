@@ -18,6 +18,8 @@ if LOAD_PYMC:
   from pymc_bart.tree import SplitNode
 from functools import reduce
 
+np.bool = np.bool_
+
 def rebuildTree(tree,X):
     variableNames=list(range(X.shape[1]))#X.columns
     def rebuild_tree_recurse(tree):
