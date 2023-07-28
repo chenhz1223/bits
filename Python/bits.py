@@ -17,7 +17,7 @@ if LOAD_PYMC:
   import pymc_bart as pmb
   from pymc_bart.tree import SplitNode
 from functools import reduce
-import rf_gpboost
+import bits_rf, bits_gpb
 
 np.bool = np.bool_
 
