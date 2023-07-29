@@ -69,4 +69,9 @@ class GPBoostInteraction:
     
 # test code
 if __name__ == "__main__":
-    pass
+    df = pd.read_csv("Python/1.csv").iloc[:,1:]
+    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
+    gpb_int = GPBoostInteraction(scan=True,use_coords=False)
+    gpb_int.fit(train_x, train_y, train_group)
+    print(gpb_int.get_interaction())
+    print(gpb_int.predict_proba(test_x, test_group))
