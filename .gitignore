@@ -49,3 +49,8 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+
+bits.Rproj
+.Rbuildignore
+Python/__pycache__/
+.DS_Store
