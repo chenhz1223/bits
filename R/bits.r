@@ -36,6 +36,7 @@ separate_data <- function(formula, data) {
   return(list(dependent_matrix, independent_matrix))
 }
 
+#' @export
 calc.interaction <- function(formula, data, power = 2.5,
                              base = 0.5, n_trees = 50){
   X_df <- separate_data(formula,data)[[2]]
