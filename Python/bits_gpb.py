@@ -57,6 +57,16 @@ class GPBoostInteraction:
                             predict_var=True, raw_score=False)['response_mean']
         return y_pred
     
+    # get prediction accuracy
+    def get_accuracy(self, test_x, test_y, test_groups, coords_test=None):
+        y_pred = self.predict_proba(test_x, test_groups, coords_test)
+        # if outcome is binary classification, return accuracy
+        if len(np.unique(test_y)) == 2:
+            return np.mean((y_pred>0.5)==test_y)
+        # if outcome is continuous, return R2
+        else:
+            return np.corrcoef(y_pred, test_y)[0,1]**2
+    
     def get_interaction(self):
         x = self.train_x
         explainer = shap.TreeExplainer(self.gpm, feature_perturbation="tree_path_dependent")
@@ -75,3 +85,4 @@ if __name__ == "__main__":
     gpb_int.fit(train_x, train_y, train_group)
     print(gpb_int.get_interaction())
     print(gpb_int.predict_proba(test_x, test_group))
+    print(gpb_int.get_accuracy(test_x, test_y, test_group))

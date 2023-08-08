@@ -2,8 +2,6 @@ from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.model_selection import StratifiedShuffleSplit, GroupShuffleSplit, train_test_split
 import pandas as pd
 import numpy as np
-import warnings
-warnings.filterwarnings("ignore", message=".*The 'nopython' keyword.*")
 import shap
 
 np.bool = np.bool_
@@ -48,7 +46,7 @@ class RfInteraction:
             self.model = RandomForestRegressor(n_estimators = n_estimators, max_depth = max_depth, 
                                                min_samples_leaf = min_samples_leaf, min_samples_split = min_samples_split, 
                                                max_features = max_features, random_state = random_state)
-        self.model.fit(self.train_x, self.train_y)
+        self.model.fit(self.train_x, self.train_y.ravel())
     
     # get the prediction accuracy
     def get_accuracy(self, test_x, test_y):
