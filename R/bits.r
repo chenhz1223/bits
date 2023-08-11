@@ -42,11 +42,18 @@ calc.interaction <- function(formula, data, power = 2.5,
   X_df <- separate_data(formula,data)[[2]]
   X <- as.matrix(X_df)
   formula_tmp <- paste0(as.character(formula)[2], as.character(formula)[1],as.character(formula)[3])
-  eval(parse(text = paste0("bart_model <- stan4bart(formula=", formula_tmp, ",data,",
+  # if the formula does not have random effects, then we use bart instead of stan4bart
+  if (is.null(attr(terms(formula, data = data), "term.labels"))){
+    bart_model <- bart(formula = formula_tmp, data = data, 
+                       power = power, base = base, n_trees = n_trees, keepTrees = TRUE)
+  }
+  else{
+      eval(parse(text = paste0("bart_model <- stan4bart(formula=", formula_tmp, ",data,",
                            "cores = 4, seed = 42, verbose = 1, ",
                            "bart_args= list(power=", power, ",base=", base, ",n_trees=",n_trees, 
                            ",keepTrees=T",
                            "))")))
+  }
   trees <- dbarts::extract(bart_model, "trees")
   tree.df <- trees %>% group_by(chain,sample,tree) %>% 
     mutate(n=n()) %>% ungroup() %>% group_by(chain,sample) %>%
