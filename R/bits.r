@@ -74,6 +74,27 @@ calc.interaction <- function(formula, data, power = 2.5,
   return(int.df)
 }
 
+bart_explain <- function(bart_model,data){
+  trees <- dbarts::extract(bart_model, "trees")
+  tree.df <- trees %>% group_by(chain,sample,tree) %>% 
+    mutate(n=n()) %>% ungroup() %>% group_by(chain,sample) %>%
+    mutate(posterior_sample = cur_group_id(),not_remove=any(n>3)) %>% ungroup() %>% filter(not_remove)
+  tree.df <- tree.df %>% mutate(tree_id = paste0(chain,"_",sample,"_",tree))
+  shap.ints <- aperm(abind(py$run_shap_trees(tree.df,X),along=3),c(3,1,2))
+  shap.ints.final<-apply(array_reshape(shap.ints,
+                                       c(dim(shap.ints)[1]/n_trees,n_trees,ncol(X),ncol(X))),c(1,3,4),mean)
+  var.int<-matrix(1:prod(dim(shap.ints.final)[2:3]),nrow=dim(shap.ints.final)[2],byrow=T)
+  int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)]]
+  int.names<-var.int
+  for (i in 1:ncol(var.int)){
+    for (j in 1:nrow(var.int)){
+      int.names[i,j]<-paste(as.character(names(X_df)[i])," : ",as.character(names(X_df)[j]),sep="")
+    }
+  }
+  colnames(int.df)<-int.names[lower.tri(var.int)]
+  return(int.df)
+}
+
 return.mod<-function(dat, int.vars, outcome_variable, random_effect_column = NULL){
   mod<-brm(formula <- create.formula(data, outcome_variable, random_effect_column),seed=42, prior=prior(normal(0,5)), cores=4,  data=dat, refresh=0)
   mod<-add_criterion(mod,c("loo", "waic"))
