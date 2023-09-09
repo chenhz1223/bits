@@ -77,12 +77,30 @@ class GPBoostInteraction:
             interaction_matrix.iloc[i,i]=0
         return interaction_matrix
     
+def return_interaction(csv="/Users/shaunzhao/git/InteractionExtraction/rareCase/1.csv"):
+    df = pd.read_csv(csv).iloc[:,1:]
+    # print(df.head())
+    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
+    gpb_int = GPBoostInteraction(scan=False,use_coords=False)
+    gpb_int.fit(train_x, train_y, train_group)
+    return gpb_int.get_interaction()
 # test code
 if __name__ == "__main__":
-    df = pd.read_csv("Python/1.csv").iloc[:,1:]
-    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
-    gpb_int = GPBoostInteraction(scan=True,use_coords=False)
-    gpb_int.fit(train_x, train_y, train_group)
-    print(gpb_int.get_interaction())
-    print(gpb_int.predict_proba(test_x, test_group))
-    print(gpb_int.get_accuracy(test_x, test_y, test_group))
+    import dask
+    import pandas as pd
+    from dask.diagnostics import ProgressBar
+    with ProgressBar():
+        rareCase = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/rareCase/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        
+
+    pd.to_pickle(rareCase,"gpb_within_rareCase.pkl")
+
+
+    # df = pd.read_csv("Python/1.csv").iloc[:,1:]
+    # train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
+    # gpb_int = GPBoostInteraction(scan=True,use_coords=False)
+    # gpb_int.fit(train_x, train_y, train_group)
+    # print(gpb_int.get_interaction())
+    # print(gpb_int.predict_proba(test_x, test_group))
+    # print(gpb_int.get_accuracy(test_x, test_y, test_group))
+
