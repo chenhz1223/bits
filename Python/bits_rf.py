@@ -1,5 +1,6 @@
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.model_selection import StratifiedShuffleSplit, GroupShuffleSplit, train_test_split
+from sklearn.model_selection import StratifiedShuffleSplit, GroupShuffleSplit, train_test_split, StratifiedGroupKFold
+from sklearn.metrics import mean_squared_error, roc_auc_score
 import pandas as pd
 import numpy as np
 import shap
@@ -15,11 +16,18 @@ def dat_split(x, y, group, method = None, testSize = 0.2, random_state = 42):
         train_idx,test_idx=next(CV.split(x, group))
         train_x, test_x, train_y, test_y = x.iloc[train_idx], x.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
         train_group, test_group = group.iloc[train_idx], group.iloc[test_idx]
-    elif method == "outside":
+    elif method == "outside" and len(np.unique(y)) > 2:
         CV = GroupShuffleSplit(random_state=random_state, test_size=testSize)
         train_idx,test_idx=next(CV.split(x, y, groups=group))
         train_x, test_x, train_y, test_y = x.iloc[train_idx], x.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
         train_group, test_group = group.iloc[train_idx], group.iloc[test_idx]
+    elif method == "outside": 
+        CV = StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=random_state)
+        for fold_ind, (train_idx, test_idx) in enumerate(CV.split(x, y, group)):
+            train_x, test_x, train_y, test_y = x.iloc[train_idx], x.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
+            train_group, test_group = group.iloc[train_idx], group.iloc[test_idx]
+            if test_y.mean() > 0: break
+        if test_y.mean() == 0: raise ValueError("No positive class in test set, resimulate!")
     return train_x, test_x, train_y, test_y, train_group, test_group
     
 class RfInteraction:
@@ -51,9 +59,13 @@ class RfInteraction:
                                                max_features = max_features, random_state = random_state)
         self.model.fit(self.train_x, self.train_y.ravel())
     
-    # get the prediction accuracy
-    def get_accuracy(self, test_x, test_y):
-        return self.model.score(test_x, test_y)
+    # get the model evaluation, if regression, return mean squared error, if classification, return auc score
+    def evaluate(self, test_x, test_y):
+        y_pred = self.model.predict(test_x)
+        if self.is_classifier:
+            return roc_auc_score(test_y, y_pred)
+        else:
+            return mean_squared_error(y_pred, test_y)
     
     # get interaction matrix
     def get_interaction(self):
@@ -71,8 +83,8 @@ class RfInteraction:
 def return_interaction(csv="/Users/shaunzhao/git/InteractionExtraction/rareCase/1.csv"):
     df = pd.read_csv(csv).iloc[:,1:]
     # print(df.head())
-    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
-    rf = RfInteraction(method = "within")
+    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "outside")
+    rf = RfInteraction(method = "outside")
     rf.fit(train_x=train_x, train_y=train_y, group=train_group)
     return rf.get_interaction()
 
@@ -85,31 +97,32 @@ if __name__ == "__main__":
     import dask
     import pandas as pd
     from dask.diagnostics import ProgressBar
-    with ProgressBar():
-        interaction_matrices=dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/rareCase/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        diffBatch=dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/diffBatchEffect/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        diffBatchBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/diffBatchEffectBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        moreSampleSize = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/moreSampleSize/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        moreSampleSizeBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/moreSampleSizeBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        #moreVarBasic = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/moreVarBasic/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        normalBasic = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/normalBasic/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        normalBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/normalBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        strongerInteraction = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/strongerInteraction/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        strongerInteractionBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/strongerInteractionBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-    pd.to_pickle(interaction_matrices,"rf_ints_test_rareCase.pkl")
-    pd.to_pickle(diffBatch,"rf_ints_test_diffBatch.pkl")
-    pd.to_pickle(diffBatchBinary,"rf_ints_test_diffBatchBinary.pkl")
-    pd.to_pickle(moreSampleSize,"rf_ints_test_moreSampleSize.pkl")
-    pd.to_pickle(moreSampleSizeBinary,"rf_ints_test_moreSampleSizeBinary.pkl") 
+    #with ProgressBar():
+        #interaction_matrices=dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/rareCase/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        # diffBatch=dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/diffBatchEffect/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        # diffBatchBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/diffBatchEffectBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        # moreSampleSize = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/moreSampleSize/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        # moreSampleSizeBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/moreSampleSizeBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        # #moreVarBasic = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/moreVarBasic/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        # normalBasic = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/normalBasic/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        # normalBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/normalBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        # strongerInteraction = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/strongerInteraction/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        # strongerInteractionBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/strongerInteractionBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+    # pd.to_pickle(interaction_matrices,"rf_ints_test_rareCase.pkl")
+    # pd.to_pickle(diffBatch,"rf_ints_test_diffBatch.pkl")
+    # pd.to_pickle(diffBatchBinary,"rf_ints_test_diffBatchBinary.pkl")
+    # pd.to_pickle(moreSampleSize,"rf_ints_test_moreSampleSize.pkl")
+    # pd.to_pickle(moreSampleSizeBinary,"rf_ints_test_moreSampleSizeBinary.pkl") 
     #pd.to_pickle(moreVarBasic,"rf_ints_test_moreVarBasic.pkl")
-    pd.to_pickle(normalBasic,"rf_ints_test_normalBasic.pkl")
-    pd.to_pickle(normalBinary,"rf_ints_test_normalBinary.pkl")
-    pd.to_pickle(strongerInteraction,"rf_ints_test_strongerInteraction.pkl")
-    pd.to_pickle(strongerInteractionBinary,"rf_ints_test_strongerInteractionBinary.pkl")
+    # pd.to_pickle(normalBasic,"rf_ints_test_normalBasic.pkl")
+    # pd.to_pickle(normalBinary,"rf_ints_test_normalBinary.pkl")
+    # pd.to_pickle(strongerInteraction,"rf_ints_test_strongerInteraction.pkl")
+    # pd.to_pickle(strongerInteractionBinary,"rf_ints_test_strongerInteractionBinary.pkl")
     # read 1.csv from the same folder, remove the first column
-    # df = pd.read_csv("/Users/shaunzhao/git/InteractionExtraction/rareCase/1.csv").iloc[:,1:]
+    df = pd.read_csv("/Users/shaunzhao/git/InteractionExtraction/rareCase/1.csv").iloc[:,1:]
     # # print(df.head())
-    # train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
+    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "outside")
+    print(test_group)
     # rf = RfInteraction(method = "within")
     # rf.fit(train_x=train_x, train_y=train_y, group=train_group)
     
