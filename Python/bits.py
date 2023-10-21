@@ -16,6 +16,7 @@ if LOAD_PYMC:
   import pymc as pm
   import pymc_bart as pmb
   from pymc_bart.tree import SplitNode
+  from pymc_bart import get_idx_left_child, get_idx_right_child
 from functools import reduce
 
 np.bool = np.bool_

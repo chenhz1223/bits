@@ -55,6 +55,7 @@ if __name__ == "__main__":
     import pandas as pd
     from dask.diagnostics import ProgressBar
     with ProgressBar():
-        normalBasic=dask.compute(*[dask.delayed(return_RF_score_out)(f"/Users/shaunzhao/git/InteractionExtraction/rareCase/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        normalBasic=dask.compute(*[dask.delayed(return_RF_score_out)(f"/Users/czhao20/git/InteractionExtraction/normalBasic/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
 
-    pd.to_pickle(normalBasic,"rf_ints_test_normalBasic.pkl")
+    #pd.to_pickle(normalBasic,"rf_ints_test_normalBasic.pkl")
+    print(normalBasic)
