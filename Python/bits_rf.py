@@ -1,36 +1,10 @@
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.model_selection import StratifiedShuffleSplit, GroupShuffleSplit, train_test_split, StratifiedGroupKFold
 from sklearn.metrics import mean_squared_error, roc_auc_score
 import pandas as pd
 import numpy as np
 import shap
 
 np.bool = np.bool_
-
-def dat_split(x, y, group, method = None, testSize = 0.2, random_state = 42):
-    if method == None:   
-        train_x, test_x, train_y, test_y = train_test_split(x, y, test_size = testSize, random_state = random_state)
-        train_group, test_group = None, None
-    elif method == "within":
-        CV = StratifiedShuffleSplit(random_state=random_state, test_size=testSize)
-        train_idx,test_idx=next(CV.split(x, group))
-        train_x, test_x, train_y, test_y = x.iloc[train_idx], x.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
-        train_group, test_group = group.iloc[train_idx], group.iloc[test_idx]
-    elif method == "outside" and len(np.unique(y)) > 2:
-        CV = GroupShuffleSplit(random_state=random_state, test_size=testSize)
-        train_idx,test_idx=next(CV.split(x, y, groups=group))
-        train_x, test_x, train_y, test_y = x.iloc[train_idx], x.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
-        train_group, test_group = group.iloc[train_idx], group.iloc[test_idx]
-    elif method == "outside": 
-        CV = StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=random_state)
-        for fold_ind, (train_idx, test_idx) in enumerate(CV.split(x, y, group)):
-            train_x, test_x, train_y, test_y = x.iloc[train_idx], x.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
-            train_group, test_group = group.iloc[train_idx], group.iloc[test_idx]
-            if test_y.mean() > 0: break
-        if test_y.mean() == 0: raise ValueError("No positive class in test set, resimulate!")
-    else: 
-        raise ValueError("method should be one of 'within', 'outside' or None")
-    return train_x, test_x, train_y, test_y, train_group, test_group
     
 class RfInteraction:
     def __init__(self, method = None, random_state = 42, testSize = 0.2) -> None:

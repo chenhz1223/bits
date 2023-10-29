@@ -10,6 +10,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from numpy.random import RandomState
 from numpy.testing import assert_almost_equal
+from sklearn.model_selection import StratifiedShuffleSplit, GroupShuffleSplit, train_test_split, StratifiedGroupKFold
 import copy
 from tqdm.auto import tqdm
 if LOAD_PYMC:
@@ -255,3 +256,29 @@ def interaction_matrix(tree_df):
   trees_shap_int = tree_df[(n_nodes_df>3).sum(1)>0].progress_applymap(return_shap_iteration)
   interaction_matrices=trees_shap_int.apply(np.mean,axis=1)
   return np.stack(interaction_matrices.tolist()).mean(0)
+
+
+def dat_split(x, y, group, method = None, testSize = 0.2, random_state = 42):
+    if method == None:   
+        train_x, test_x, train_y, test_y = train_test_split(x, y, test_size = testSize, random_state = random_state)
+        train_group, test_group = None, None
+    elif method == "within":
+        CV = StratifiedShuffleSplit(random_state=random_state, test_size=testSize)
+        train_idx,test_idx=next(CV.split(x, group))
+        train_x, test_x, train_y, test_y = x.iloc[train_idx], x.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
+        train_group, test_group = group.iloc[train_idx], group.iloc[test_idx]
+    elif method == "outside" and len(np.unique(y)) > 2:
+        CV = GroupShuffleSplit(random_state=random_state, test_size=testSize)
+        train_idx,test_idx=next(CV.split(x, y, groups=group))
+        train_x, test_x, train_y, test_y = x.iloc[train_idx], x.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
+        train_group, test_group = group.iloc[train_idx], group.iloc[test_idx]
+    elif method == "outside": 
+        CV = StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=random_state)
+        for fold_ind, (train_idx, test_idx) in enumerate(CV.split(x, y, group)):
+            train_x, test_x, train_y, test_y = x.iloc[train_idx], x.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
+            train_group, test_group = group.iloc[train_idx], group.iloc[test_idx]
+            if test_y.mean() > 0: break
+        if test_y.mean() == 0: raise ValueError("No positive class in test set, resimulate!")
+    else: 
+        raise ValueError("method should be one of 'within', 'outside' or None")
+    return train_x, test_x, train_y, test_y, train_group, test_group
