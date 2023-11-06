@@ -37,10 +37,6 @@ def return_RF_score_out(csv="/Users/shaunzhao/git/InteractionExtraction/rareCase
     rf.fit(train_x=train_x, train_y=train_y, group=train_group)
     return rf.evaluate(test_x, test_y)
 
-    # try:
-    #     return rf.evaluate(test_x, test_y)
-    # except:
-    #     return np.nan
     
 def return_RF_score_in(csv="/Users/shaunzhao/git/InteractionExtraction/rareCase/1.csv"):
     df = pd.read_csv(csv).iloc[:,1:]
@@ -54,8 +50,39 @@ if __name__ == "__main__":
     import dask
     import pandas as pd
     from dask.diagnostics import ProgressBar
+    from os import listdir
     with ProgressBar():
-        normalBasic=dask.compute(*[dask.delayed(return_RF_score_out)(f"/Users/czhao20/git/InteractionExtraction/normalBasic/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
+        normalBasicPath = "/Users/czhao20/Library/CloudStorage/OneDrive-UniversityofTennessee/Rprojects/InteractionExtraction/Data/normalBasic/"
+        normalBasicScore=dask.compute(*[dask.delayed(return_RF_score_out)(f"{normalBasicPath}{i}") for i in listdir(normalBasicPath) if i.endswith(".csv")],scheduler="processes",num_workers=6)
+        # normalBinary, diffBatchEffect, diffBatchEffectBinary, moreSampleSize, moreSampleSizeBinary, rareCase, smallSampleSize, smallSampleSizeBinary, strongerInteraction, strongerInteractionBinary
+        diffBatchEffectPath = "/Users/czhao20/Library/CloudStorage/OneDrive-UniversityofTennessee/Rprojects/InteractionExtraction/Data/diffBatchEffect/"
+        diffBatchEffectScore=dask.compute(*[dask.delayed(return_RF_score_out)(f"{diffBatchEffectPath}{i}") for i in listdir(diffBatchEffectPath) if i.endswith(".csv")],scheduler="processes",num_workers=6)
 
-    #pd.to_pickle(normalBasic,"rf_ints_test_normalBasic.pkl")
-    print(normalBasic)
+        diffBatchEffectBinaryPath = "/Users/czhao20/Library/CloudStorage/OneDrive-UniversityofTennessee/Rprojects/InteractionExtraction/Data/diffBatchEffectBinary/"
+        diffBatchEffectBinaryScore=dask.compute(*[dask.delayed(return_RF_score_out)(f"{diffBatchEffectBinaryPath}{i}") for i in listdir(diffBatchEffectBinaryPath) if i.endswith(".csv")],scheduler="processes",num_workers=6)
+
+        moreSampleSizePath = "/Users/czhao20/Library/CloudStorage/OneDrive-UniversityofTennessee/Rprojects/InteractionExtraction/Data/moreSampleSize/"
+        moreSampleSizeScore=dask.compute(*[dask.delayed(return_RF_score_out)(f"{moreSampleSizePath}{i}") for i in listdir(moreSampleSizePath) if i.endswith(".csv")],scheduler="processes",num_workers=6)
+
+        moreSampleSizeBinaryPath = "/Users/czhao20/Library/CloudStorage/OneDrive-UniversityofTennessee/Rprojects/InteractionExtraction/Data/moreSampleSizeBinary/"
+        moreSampleSizeBinaryScore=dask.compute(*[dask.delayed(return_RF_score_out)(f"{moreSampleSizeBinaryPath}{i}") for i in listdir(moreSampleSizeBinaryPath) if i.endswith(".csv")],scheduler="processes",num_workers=6)
+
+        rareCasePath = "/Users/czhao20/Library/CloudStorage/OneDrive-UniversityofTennessee/Rprojects/InteractionExtraction/Data/rareCase/"
+        rareCaseScore=dask.compute(*[dask.delayed(return_RF_score_out)(f"{rareCasePath}{i}") for i in listdir(rareCasePath) if i.endswith(".csv")],scheduler="processes",num_workers=6)
+
+        smallSampleSizePath = "/Users/czhao20/Library/CloudStorage/OneDrive-UniversityofTennessee/Rprojects/InteractionExtraction/Data/smallSampleSize/"
+        smallSampleSizeScore=dask.compute(*[dask.delayed(return_RF_score_out)(f"{smallSampleSizePath}{i}") for i in listdir(smallSampleSizePath) if i.endswith(".csv")],scheduler="processes",num_workers=6)
+
+        smallSampleSizeBinaryPath = "/Users/czhao20/Library/CloudStorage/OneDrive-UniversityofTennessee/Rprojects/InteractionExtraction/Data/smallSampleSizeBinary/"
+        smallSampleSizeBinaryScore=dask.compute(*[dask.delayed(return_RF_score_out)(f"{smallSampleSizeBinaryPath}{i}") for i in listdir(smallSampleSizeBinaryPath) if i.endswith(".csv")],scheduler="processes",num_workers=6)
+
+    outputPath = "/Users/czhao20/Library/CloudStorage/OneDrive-UniversityofTennessee/Rprojects/InteractionExtraction/Results/RF/outside/"
+    pd.to_pickle(normalBasicScore,f"{outputPath}normalBasicScore.pkl")
+    pd.to_pickle(diffBatchEffectScore,f"{outputPath}diffBatchEffectScore.pkl")
+    pd.to_pickle(diffBatchEffectBinaryScore,f"{outputPath}diffBatchEffectBinaryScore.pkl")
+    pd.to_pickle(moreSampleSizeScore,f"{outputPath}moreSampleSizeScore.pkl")
+    pd.to_pickle(moreSampleSizeBinaryScore,f"{outputPath}moreSampleSizeBinaryScore.pkl")
+    pd.to_pickle(rareCaseScore,f"{outputPath}rareCaseScore.pkl")
+    pd.to_pickle(smallSampleSizeScore,f"{outputPath}smallSampleSizeScore.pkl")
+    pd.to_pickle(smallSampleSizeBinaryScore,f"{outputPath}smallSampleSizeBinaryScore.pkl")
+
