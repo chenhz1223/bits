@@ -4,6 +4,7 @@ import pandas as pd
 import shap
 from bits_rf import dat_split
 from sklearn.model_selection import GroupShuffleSplit
+from sklearn.metrics import mean_squared_error, roc_auc_score
 
 class GPBoostInteraction:
     def __init__(self,scan=False,use_coords=False,random_state=42,boosting_type='gbdt'):
@@ -11,6 +12,7 @@ class GPBoostInteraction:
         self.use_coords=use_coords
         self.random_state=random_state
         self.boosting_type=boosting_type
+        self.is_classifier=False
     
     def fit(self, train_x, train_y, train_groups, train_coords=None):
         self.train_x = train_x
@@ -18,6 +20,8 @@ class GPBoostInteraction:
         self.train_groups = train_groups
         self.train_coords = train_coords
         data_train = gpb.Dataset(self.train_x, self.train_y)
+        if len(np.unique(self.train_y)) == 2:
+            self.is_classifier = True
 
         self.gp_model = gpb.GPModel(group_data=self.train_groups, likelihood="gaussian", gp_coords=self.train_coords.values if self.use_coords else None,cov_function="exponential")
         params = {'learning_rate': 1e-1, 'min_data_in_leaf': 10, #'objective': "binary",
@@ -58,14 +62,12 @@ class GPBoostInteraction:
         return y_pred
     
     # get prediction accuracy
-    def get_accuracy(self, test_x, test_y, test_groups, coords_test=None):
+    def evaluate(self, test_x, test_y, test_groups, coords_test=None):
         y_pred = self.predict_proba(test_x, test_groups, coords_test)
-        # if outcome is binary classification, return accuracy
-        if len(np.unique(test_y)) == 2:
-            return np.mean((y_pred>0.5)==test_y)
-        # if outcome is continuous, return R2
+        if self.is_classifier:
+            return roc_auc_score(test_y, y_pred)
         else:
-            return np.corrcoef(y_pred, test_y)[0,1]**2
+            return mean_squared_error(test_y, y_pred)
     
     def get_interaction(self):
         x = self.train_x

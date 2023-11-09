@@ -42,7 +42,7 @@ class RfInteraction:
         if self.is_classifier:
             return roc_auc_score(test_y, y_pred)
         else:
-            return mean_squared_error(y_pred, test_y)
+            return mean_squared_error(test_y, y_pred)
     
     # get interaction matrix
     def get_interaction(self):
