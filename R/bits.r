@@ -74,12 +74,19 @@ calc.interaction <- function(formula, data, power = 2.5,
   return(int.df)
 }
 
-bart_explain <- function(bart_model,data){
+bart_explain <- function(bart_model, n_trees = 50){
   trees <- dbarts::extract(bart_model, "trees")
   tree.df <- trees %>% group_by(chain,sample,tree) %>% 
     mutate(n=n()) %>% ungroup() %>% group_by(chain,sample) %>%
     mutate(posterior_sample = cur_group_id(),not_remove=any(n>3)) %>% ungroup() %>% filter(not_remove)
   tree.df <- tree.df %>% mutate(tree_id = paste0(chain,"_",sample,"_",tree))
+  
+  dat <- bart_model[["frame"]]
+  to_rm <- c(as.character(bart_model[["formula"]][[2]]), names(dat)[ncol(dat)])
+  
+  X_df <- dat[,!colnames(dat) %in% to_rm]
+  X <- as.matrix(X_df)
+  
   shap.ints <- aperm(abind(py$run_shap_trees(tree.df,X),along=3),c(3,1,2))
   shap.ints.final<-apply(array_reshape(shap.ints,
                                        c(dim(shap.ints)[1]/n_trees,n_trees,ncol(X),ncol(X))),c(1,3,4),mean)
@@ -88,7 +95,7 @@ bart_explain <- function(bart_model,data){
   int.names<-var.int
   for (i in 1:ncol(var.int)){
     for (j in 1:nrow(var.int)){
-      int.names[i,j]<-paste(as.character(names(X_df)[i])," : ",as.character(names(X_df)[j]),sep="")
+      int.names[i,j]<-paste(as.character(names(X_df)[i]),":",as.character(names(X_df)[j]),sep="")
     }
   }
   colnames(int.df)<-int.names[lower.tri(var.int)]
