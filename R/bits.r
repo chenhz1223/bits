@@ -50,7 +50,7 @@ calc.interaction <- function(formula, data, power = 2.5,
   else{
       eval(parse(text = paste0("bart_model <- stan4bart(formula=", formula_tmp, ",data,",
                            "cores = 4, seed = 42, verbose = 1, ",
-                           "bart_args= list(power=", power, ",base=", base, ",n_trees=",n_trees, 
+                           "bart_args= list(power=", power, ",base=", base, ",n.trees=",n_trees, 
                            ",keepTrees=T",
                            "))")))
   }
