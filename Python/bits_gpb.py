@@ -20,10 +20,11 @@ class GPBoostInteraction:
         self.train_groups = train_groups
         self.train_coords = train_coords
         data_train = gpb.Dataset(self.train_x, self.train_y)
-        if len(np.unique(self.train_y)) == 2:
-            self.is_classifier = True
+        self.is_classifier = True if len(np.unique(self.train_y)) == 2 else False
 
-        self.gp_model = gpb.GPModel(group_data=self.train_groups, likelihood="gaussian", gp_coords=self.train_coords.values if self.use_coords else None,cov_function="exponential")
+        #self.gp_model = gpb.GPModel(group_data=self.train_groups, likelihood="gaussian", gp_coords=self.train_coords.values if self.use_coords else None,cov_function="exponential")
+        self.gp_model = gpb.GPModel(group_data = self.train_groups, likelihood = "gaussian" if not self.is_classifier else "bernoulli_logit", 
+                                    gp_coords = self.train_coords.values if self.use_coords else None, cov_function = "exponential")
         params = {'learning_rate': 1e-1, 'min_data_in_leaf': 10, #'objective': "binary",
                   'verbose': 0}
         if self.boosting_type!='gbdt':
@@ -77,9 +78,15 @@ class GPBoostInteraction:
         interaction_matrix = pd.DataFrame(shap_vals.mean(0),columns=list(x), index = list(x))
         for i in np.arange(interaction_matrix.shape[0]):
             interaction_matrix.iloc[i,i]=0
+            for j in range(i):
+                interaction_matrix.iloc[i,j] = 0
+        interaction_matrix = interaction_matrix.stack().reset_index()
+        interaction_matrix.columns = ['feature1', 'feature2', 'interaction_value']
+        interaction_matrix = interaction_matrix.sort_values(by='interaction_value', ascending=False)
+        interaction_matrix = interaction_matrix[interaction_matrix["interaction_value"] != 0]
         return interaction_matrix
     
-def return_interaction(csv="/Users/shaunzhao/git/InteractionExtraction/rareCase/1.csv"):
+def return_interaction(csv="~/git/InteractionExtraction/rareCase/1.csv"):
     df = pd.read_csv(csv).iloc[:,1:]
     # print(df.head())
     train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
@@ -88,21 +95,13 @@ def return_interaction(csv="/Users/shaunzhao/git/InteractionExtraction/rareCase/
     return gpb_int.get_interaction()
 # test code
 if __name__ == "__main__":
-    import dask
-    import pandas as pd
-    from dask.diagnostics import ProgressBar
-    with ProgressBar():
-        rareCase = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/rareCase/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        
-
-    pd.to_pickle(rareCase,"gpb_within_rareCase.pkl")
-
-
-    # df = pd.read_csv("Python/1.csv").iloc[:,1:]
-    # train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
-    # gpb_int = GPBoostInteraction(scan=True,use_coords=False)
-    # gpb_int.fit(train_x, train_y, train_group)
-    # print(gpb_int.get_interaction())
+    df = pd.read_csv("~/git/InteractionExtraction/rareCase/1.csv").iloc[:,1:]
+    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
+    gpb_int = GPBoostInteraction(scan=True,use_coords=False)
+    gpb.GPModel(group_data=train_group, likelihood="bernoulli_logit")
+    print(train_y)
+    gpb_int.fit(train_x, train_y, train_group)
+    print(gpb_int.get_interaction())
     # print(gpb_int.predict_proba(test_x, test_group))
     # print(gpb_int.get_accuracy(test_x, test_y, test_group))
 
