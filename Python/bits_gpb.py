@@ -39,7 +39,7 @@ class GPBoostInteraction:
             opt_params = gpb.grid_search_tune_parameters(param_grid=param_grid_small,
                                                          params=params,
                                                          num_try_random=15,
-                                                         folds=list(GroupShuffleSplit(random_state=42).split(self.train_x,self.train_y,self.train_groups)),
+                                                         folds=list(GroupShuffleSplit(random_state=self.random_state).split(self.train_x,self.train_y,self.train_groups)),
                                                          gp_model=self.gp_model,
                                                          use_gp_model_for_validation=True,
                                                          train_set=data_train,
@@ -59,7 +59,7 @@ class GPBoostInteraction:
         
     def predict_proba(self, test_x, test_groups, coords_test=None):
         y_pred = self.gpm.predict(data=test_x, group_data_pred=test_groups, gp_coords_pred=coords_test.values if self.use_coords else None,
-                            predict_var=True, raw_score=False)['response_mean']
+                            predict_var=True, pred_latent=False)['response_mean']
         return y_pred
     
     # get prediction accuracy
@@ -77,8 +77,7 @@ class GPBoostInteraction:
         self.shap_vals = shap_vals
         interaction_matrix = pd.DataFrame(shap_vals.mean(0),columns=list(x), index = list(x))
         for i in np.arange(interaction_matrix.shape[0]):
-            interaction_matrix.iloc[i,i]=0
-            for j in range(i):
+            for j in range(i+1):
                 interaction_matrix.iloc[i,j] = 0
         interaction_matrix = interaction_matrix.stack().reset_index()
         interaction_matrix.columns = ['feature1', 'feature2', 'interaction_value']
