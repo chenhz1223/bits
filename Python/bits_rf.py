@@ -62,53 +62,6 @@ def get_top_interaction(interaction_matrix):
     int_np=(np.vstack(np.where(interaction_matrix>=sorted(interaction_matrix.values.flatten())[-4]))+1)
     return np.unique(int_np.T,axis=0)
 
-# test script
-if __name__ == "__main__":
-    import dask
-    import pandas as pd
-    from dask.diagnostics import ProgressBar
-    #with ProgressBar():
-        #interaction_matrices=dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/rareCase/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        # diffBatch=dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/diffBatchEffect/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        # diffBatchBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/diffBatchEffectBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        # moreSampleSize = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/moreSampleSize/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        # moreSampleSizeBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/moreSampleSizeBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        # #moreVarBasic = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/moreVarBasic/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        # normalBasic = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/normalBasic/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        # normalBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/normalBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        # strongerInteraction = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/strongerInteraction/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-        # strongerInteractionBinary = dask.compute(*[dask.delayed(return_interaction)(f"/Users/shaunzhao/git/InteractionExtraction/strongerInteractionBinary/{i+1}.csv") for i in range(100)],scheduler="processes",num_workers=6)
-    # pd.to_pickle(interaction_matrices,"rf_ints_test_rareCase.pkl")
-    # pd.to_pickle(diffBatch,"rf_ints_test_diffBatch.pkl")
-    # pd.to_pickle(diffBatchBinary,"rf_ints_test_diffBatchBinary.pkl")
-    # pd.to_pickle(moreSampleSize,"rf_ints_test_moreSampleSize.pkl")
-    # pd.to_pickle(moreSampleSizeBinary,"rf_ints_test_moreSampleSizeBinary.pkl") 
-    #pd.to_pickle(moreVarBasic,"rf_ints_test_moreVarBasic.pkl")
-    # pd.to_pickle(normalBasic,"rf_ints_test_normalBasic.pkl")
-    # pd.to_pickle(normalBinary,"rf_ints_test_normalBinary.pkl")
-    # pd.to_pickle(strongerInteraction,"rf_ints_test_strongerInteraction.pkl")
-    # pd.to_pickle(strongerInteractionBinary,"rf_ints_test_strongerInteractionBinary.pkl")
-    # read 1.csv from the same folder, remove the first column
-    df = pd.read_csv("/Users/shaunzhao/git/InteractionExtraction/rareCase/1.csv").iloc[:,1:]
-    # # print(df.head())
-    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "outside")
-    print(test_group)
-    # rf = RfInteraction(method = "within")
-    # rf.fit(train_x=train_x, train_y=train_y, group=train_group)
-    
-    # #print(rf.get_accuracy(test_x, test_y))
-    # print(rf.get_interaction())
-    # print(rf.shap_vals.shape)
-
-        
-    #pd.read_pickle("rf_ints_test.pkl")
-    # ints=pd.read_pickle("rf_ints_test.pkl")
-    # print(len(ints))
-    # ints[0].values.flatten()
-    # int_np=(np.vstack(np.where(ints[0]>=sorted(ints[0].values.flatten())[-4]))+1)
-    # np.unique(int_np.T,axis=0)
-    # print(np.unique(int_np.T, axis=0))
-    # print(get_top_interaction(ints[0]))
 
 
 
