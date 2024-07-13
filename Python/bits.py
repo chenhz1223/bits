@@ -1,6 +1,7 @@
 from utils import *
 from bits_rf import *
 from bits_gpb import *
+from bits_bart_pymc import *
 
 class bits():
     def __init__(self, random_state = 42) -> None:
@@ -15,6 +16,10 @@ class bits():
     def fit_gpb(self, train_x, train_y, train_groups, train_coords=None):
         self.model = GPBoostInteraction(random_state = self.random_state)
         self.model.fit(train_x, train_y, train_groups, train_coords)
+
+    def fit_bart(self, X, y, batch, separate_trees=False, tune=1000, draws=500, random_seed=11):
+        self.model = BARTInteraction(X, y, batch)
+        self.model.fit(separate_trees=separate_trees, tune=tune, draws=draws, random_seed=random_seed)
 
     def evaluate(self, test_x, test_y):
         return self.model.evaluate(test_x, test_y)

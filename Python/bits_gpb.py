@@ -85,22 +85,11 @@ class GPBoostInteraction:
         interaction_matrix = interaction_matrix[interaction_matrix["interaction_value"] != 0]
         return interaction_matrix
     
-def return_interaction(csv="~/git/InteractionExtraction/rareCase/1.csv"):
-    df = pd.read_csv(csv).iloc[:,1:]
+#def return_interaction(csv="~/git/InteractionExtraction/rareCase/1.csv"):
+#    df = pd.read_csv(csv).iloc[:,1:]
     # print(df.head())
-    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
-    gpb_int = GPBoostInteraction(scan=False,use_coords=False)
-    gpb_int.fit(train_x, train_y, train_group)
-    return gpb_int.get_interaction()
-# test code
-if __name__ == "__main__":
-    df = pd.read_csv("~/git/InteractionExtraction/rareCase/1.csv").iloc[:,1:]
-    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
-    gpb_int = GPBoostInteraction(scan=True,use_coords=False)
-    gpb.GPModel(group_data=train_group, likelihood="bernoulli_logit")
-    print(train_y)
-    gpb_int.fit(train_x, train_y, train_group)
-    print(gpb_int.get_interaction())
-    # print(gpb_int.predict_proba(test_x, test_group))
-    # print(gpb_int.get_accuracy(test_x, test_y, test_group))
+#    train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "within")
+#    gpb_int = GPBoostInteraction(scan=False,use_coords=False)
+#    gpb_int.fit(train_x, train_y, train_group)
+#    return gpb_int.get_interaction()
 

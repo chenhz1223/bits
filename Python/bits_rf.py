@@ -51,7 +51,7 @@ class RfInteraction:
         interaction_matrix = interaction_matrix[interaction_matrix["interaction_value"] != 0]
         return interaction_matrix
 
-def return_interaction(csv="/Users/shaunzhao/git/InteractionExtraction/rareCase/1.csv"):
+def return_interaction(csv):
     df = pd.read_csv(csv).iloc[:,1:]
     train_x, test_x, train_y, test_y, train_group, test_group = dat_split(df[[f"V{i}" for i in range(1,5)]], df['Y'], df['batch.assignment'], method = "outside")
     rf = RfInteraction(method = "outside")

@@ -8,7 +8,7 @@ from pymc_bart.tree import Node, Tree, get_idx_left_child, get_idx_right_child
 from utils import return_shap_iteration, cvt_tree_pymc
 
 
-class bart_pymc:
+class BARTInteraction:
     def __init__(self, X, y, batch, n_trees=50, n_samples=2000, n_burn=1000, n_tune=1000, n_chains=4, n_jobs=4, alpha=2, beta=2):
         self.X = X
         self.y = y
@@ -57,3 +57,7 @@ class bart_pymc:
         trees_shap_int = self.tree_df[(n_nodes_df>3).sum(1)>0].progress_applymap(return_shap_iteration)
         interaction_matrices=trees_shap_int.apply(np.mean,axis=1)
         return np.stack(interaction_matrices.tolist()).mean(0)
+
+    def evaluate(self, test_x, test_y):
+        preds = self.predict(test_x)
+        return np.mean((preds - test_y)**2)
