@@ -53,6 +53,17 @@ bart_predictors <- function(bart_model) {
   return(X)
 }
 
+# BART fits a numeric outcome on a scale with range 1. This gives the factor back to the outcome's units, one per chain.
+# stan4bart stores the range it used, which is not the range of the outcome itself. Yes/no outcomes are not rescaled
+outcome_scale <- function(bart_model, n_chains) {
+  if (inherits(bart_model, "stan4bartFit")) {
+    if (bart_model$family$family == "binomial") return(rep(1, n_chains))
+    return(as.numeric(bart_model$range.bart["max", ] - bart_model$range.bart["min", ]))
+  }
+  if (bart_model$fit$control@binary) return(rep(1, n_chains))
+  rep(diff(range(bart_model$fit$data@y)), n_chains)
+}
+
 #' Score variable interactions with BART
 #'
 #' Fits a Bayesian additive regression trees (BART) model and scores how strongly each pair of
@@ -78,9 +89,8 @@ bart_predictors <- function(bart_model) {
 #' **Reading the scores.**
 #' * A score is never negative, and noise makes it larger than 0 even when a pair does not
 #'   interact. Compare pairs with each other instead of testing whether a score is above 0.
-#' * For a numeric outcome, BART divides the outcome by its range (maximum minus minimum).
-#'   Multiply a score by about that range to get it in the units of the outcome. Without that,
-#'   scores from different outcomes are not comparable.
+#' * Scores are in the units of the outcome, so they change if you change its units. Compare pairs
+#'   within one model, not between models with different outcomes.
 #' * SHAP splits an interaction equally between the two variables. A score covers one half.
 #'
 #' **Limits.**
@@ -116,8 +126,8 @@ bart_predictors <- function(bart_model) {
 #' # average score of each pair, highest first
 #' sort(colMeans(scores), decreasing = TRUE)
 #'
-#' # 95% interval for one pair, in units of y
-#' quantile(scores[["x4 : x3"]], c(0.025, 0.975)) * diff(range(d$y))
+#' # 95% interval for the score of one pair
+#' quantile(scores[["x4 : x3"]], c(0.025, 0.975))
 #' @export
 calc.interaction <- function(formula, data, power = 2.5,
                              base = 0.5, n_trees = 50){
@@ -149,6 +159,9 @@ calc.interaction <- function(formula, data, power = 2.5,
   tree.df <- tree.df %>% mutate(tree_id = paste0(chain,"_",sample,"_",tree))
   # one score per draw and pair: |sum of signed SHAP values over trees|, averaged over observations
   shap.ints.final <- bits_shap()$run_shap_trees(tree.df,X)
+  # put the scores in the outcome's units. Rows are draws, and each draw uses the factor of its chain
+  draw_chain <- tree.df$chain[match(seq_len(dim(shap.ints.final)[1]), tree.df$posterior_sample)]
+  shap.ints.final <- shap.ints.final * outcome_scale(bart_model, max(draw_chain))[draw_chain]
   var.int<-matrix(1:prod(dim(shap.ints.final)[2:3]),nrow=dim(shap.ints.final)[2],byrow=T)
   int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)],drop=FALSE]
   int.names<-var.int
@@ -172,6 +185,9 @@ bart_explain <- function(bart_model, dat.orig){
   
   # one score per draw and pair: |sum of signed SHAP values over trees|, averaged over observations
   shap.ints.final <- bits_shap()$run_shap_trees(tree.df,X)
+  # put the scores in the outcome's units. Rows are draws, and each draw uses the factor of its chain
+  draw_chain <- tree.df$chain[match(seq_len(dim(shap.ints.final)[1]), tree.df$posterior_sample)]
+  shap.ints.final <- shap.ints.final * outcome_scale(bart_model, max(draw_chain))[draw_chain]
   var.int<-matrix(1:prod(dim(shap.ints.final)[2:3]),nrow=dim(shap.ints.final)[2],byrow=T)
   int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)],drop=FALSE]
   int.names<-var.int

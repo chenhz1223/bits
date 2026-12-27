@@ -39,9 +39,8 @@ between trees therefore do not count. A draw whose trees cannot hold an interact
 \itemize{
 \item A score is never negative, and noise makes it larger than 0 even when a pair does not
 interact. Compare pairs with each other instead of testing whether a score is above 0.
-\item For a numeric outcome, BART divides the outcome by its range (maximum minus minimum).
-Multiply a score by about that range to get it in the units of the outcome. Without that,
-scores from different outcomes are not comparable.
+\item Scores are in the units of the outcome, so they change if you change its units. Compare pairs
+within one model, not between models with different outcomes.
 \item SHAP splits an interaction equally between the two variables. A score covers one half.
 }
 
@@ -71,8 +70,8 @@ scores <- calc.interaction(y ~ bart(x1 + x2 + x3 + x4) + (1 | clinic), d)
 # average score of each pair, highest first
 sort(colMeans(scores), decreasing = TRUE)
 
-# 95\% interval for one pair, in units of y
-quantile(scores[["x4 : x3"]], c(0.025, 0.975)) * diff(range(d$y))
+# 95\% interval for the score of one pair
+quantile(scores[["x4 : x3"]], c(0.025, 0.975))
 \dontshow{\}) # examplesIf}
 }
 \references{
