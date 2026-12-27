@@ -53,6 +53,71 @@ bart_predictors <- function(bart_model) {
   return(X)
 }
 
+#' Score variable interactions with BART
+#'
+#' Fits a Bayesian additive regression trees (BART) model and scores how strongly each pair of
+#' predictors interacts, using SHAP interaction values. There is one score per pair for each
+#' posterior draw, so the spread of the draws shows how uncertain the score is.
+#'
+#' @param formula A model formula. To model groups, put the predictors inside `bart()` and add a
+#'   group term, such as `y ~ bart(x1 + x2) + (1 | clinic)`. Without groups, use `y ~ x1 + x2`.
+#' @param data A data frame with the variables in `formula`.
+#' @param power,base Settings of the tree prior. A split at depth d has prior probability
+#'   `base / (1 + d)^power`, so a larger `power` or a smaller `base` gives smaller trees.
+#' @param n_trees Number of trees in each posterior draw.
+#'
+#' @details
+#' **Model.** If the formula has a term outside `bart()`, the model is fitted with
+#' [stan4bart::stan4bart()]. Otherwise it is fitted with [dbarts::bart2()]. Both use 4 chains, with
+#' 1000 warm-up and 1000 kept draws each, and a fixed seed of 42.
+#'
+#' **Score.** For each draw, the signed SHAP interaction values of a pair are added over the trees.
+#' The score is the absolute value of that sum, averaged over the observations. Effects that cancel
+#' between trees therefore do not count. A draw whose trees cannot hold an interaction scores 0.
+#'
+#' **Reading the scores.**
+#' * A score is never negative, and noise makes it larger than 0 even when a pair does not
+#'   interact. Compare pairs with each other instead of testing whether a score is above 0.
+#' * For a numeric outcome, BART divides the outcome by its range (maximum minus minimum).
+#'   Multiply a score by about that range to get it in the units of the outcome. Without that,
+#'   scores from different outcomes are not comparable.
+#' * SHAP splits an interaction equally between the two variables. A score covers one half.
+#'
+#' **Limits.**
+#' * Only predictors inside `bart()` are scored. A predictor outside it enters as a straight line.
+#' * A categorical predictor is scored one category at a time, such as `site.B : x1`, so
+#'   categories of the same predictor also appear as pairs.
+#' * A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.
+#' * Transformations such as `log(x1)` and products such as `x1 * x2` are not supported in the
+#'   formula. Add them to `data` as columns first.
+#'
+#' The first run in a session may download Python packages through
+#' \href{https://rstudio.github.io/reticulate/}{reticulate}.
+#'
+#' @return A data frame with one row per posterior draw (4000) and one column per pair, named like
+#'   `x2 : x1`.
+#'
+#' @references
+#' Chipman HA, George EI, McCulloch RE (2010). BART: Bayesian additive regression trees.
+#' *The Annals of Applied Statistics*, 4(1), 266-298. \doi{10.1214/09-AOAS285}
+#'
+#' Lundberg SM, et al. (2020). From local explanations to global understanding with explainable AI
+#' for trees. *Nature Machine Intelligence*, 2, 56-67. \doi{10.1038/s42256-019-0138-9}
+#'
+#' @examplesIf interactive()
+#' # x3 and x4 interact, and each of 10 clinics has its own level
+#' set.seed(1)
+#' d <- data.frame(x1 = rnorm(200), x2 = rnorm(200), x3 = rnorm(200), x4 = rnorm(200),
+#'                 clinic = factor(rep(1:10, 20)))
+#' d$y <- d$x1 + d$x2 + d$x3 * d$x4 + rnorm(10)[d$clinic] + rnorm(200, 0, 0.3)
+#'
+#' scores <- calc.interaction(y ~ bart(x1 + x2 + x3 + x4) + (1 | clinic), d)
+#'
+#' # average score of each pair, highest first
+#' sort(colMeans(scores), decreasing = TRUE)
+#'
+#' # 95% interval for one pair, in units of y
+#' quantile(scores[["x4 : x3"]], c(0.025, 0.975)) * diff(range(d$y))
 #' @export
 calc.interaction <- function(formula, data, power = 2.5,
                              base = 0.5, n_trees = 50){
