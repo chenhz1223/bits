@@ -38,6 +38,14 @@ find_bart <- function(expr) {
   NULL
 }
 
+# R's random number state, or NULL if nothing random has run yet in this session
+random_state <- function() get0(".Random.seed", envir = globalenv(), inherits = FALSE)
+
+restore_random_state <- function(state) {
+  if (!is.null(state)) assign(".Random.seed", state, envir = globalenv())
+  else if (!is.null(random_state())) rm(".Random.seed", envir = globalenv())
+}
+
 # stop early, with a clear message, on input that would otherwise fail inside dbarts or stan4bart
 check_input <- function(formula, data, uses_stan4bart) {
   outcome <- gsub("`", "", paste(deparse(formula[[2]]), collapse = " "))
@@ -107,7 +115,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #' @details
 #' **Model.** If the formula has a term outside `bart()`, the model is fitted with
 #' [stan4bart::stan4bart()]. Otherwise it is fitted with [dbarts::bart2()]. Both use 4 chains, with
-#' 1000 warm-up and 1000 kept draws each, and a fixed seed of 42.
+#' 1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers are not
+#' affected.
 #'
 #' **Score.** For each draw, the signed SHAP interaction values of a pair are added over the trees.
 #' The score is the absolute value of that sum, averaged over the observations. Effects that cancel
@@ -160,6 +169,9 @@ outcome_scale <- function(bart_model, n_chains) {
 #' @export
 calc.interaction <- function(formula, data, power = 2.5,
                              base = 0.5, n_trees = 50){
+  # the fixed seed below also resets the user's random numbers, so put them back at the end, even after an error
+  state <- random_state()
+  on.exit(restore_random_state(state))
   formula_tmp <- paste0(as.character(formula)[2], as.character(formula)[1],as.character(formula)[3])
   # stan4bart needs a term outside bart(), such as (1 | group). If there is none, use bart2 instead
   term_labels <- attr(terms(formula, data = data), "term.labels")

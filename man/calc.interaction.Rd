@@ -29,7 +29,8 @@ posterior draw, so the spread of the draws shows how uncertain the score is.
 \details{
 \strong{Model.} If the formula has a term outside \code{bart()}, the model is fitted with
 \code{\link[stan4bart:stan4bart]{stan4bart::stan4bart()}}. Otherwise it is fitted with \code{\link[dbarts:bart2]{dbarts::bart2()}}. Both use 4 chains, with
-1000 warm-up and 1000 kept draws each, and a fixed seed of 42.
+1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers are not
+affected.
 
 \strong{Score.} For each draw, the signed SHAP interaction values of a pair are added over the trees.
 The score is the absolute value of that sum, averaged over the observations. Effects that cancel
