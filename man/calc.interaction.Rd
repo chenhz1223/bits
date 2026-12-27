@@ -50,8 +50,10 @@ within one model, not between models with different outcomes.
 \item A categorical predictor is scored one category at a time, such as \code{site.B : x1}, so
 categories of the same predictor also appear as pairs.
 \item A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.
-\item Transformations such as \code{log(x1)} and products such as \code{x1 * x2} are not supported in the
-formula. Add them to \code{data} as columns first.
+\item Transformations such as \code{log(x1)} and products such as \code{x1 * x2} are not supported for the
+outcome or the scored predictors. Add them to \code{data} as columns first.
+\item Rows with a missing outcome are dropped. Rows with missing predictors are dropped if the model
+has nothing outside \code{bart()}. Otherwise the function stops and names the columns.
 }
 
 The first run in a session may download Python packages through

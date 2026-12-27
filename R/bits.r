@@ -45,6 +45,51 @@ separate_data <- function(formula, data) {
   return(list(dependent_matrix, independent_matrix))
 }
 
+# the bart(...) part of a formula, or NULL if there is none
+find_bart <- function(expr) {
+  if (!is.call(expr)) return(NULL)
+  if (identical(expr[[1]], as.name("bart"))) return(expr)
+  for (part in as.list(expr)[-1]) {
+    found <- find_bart(part)
+    if (!is.null(found)) return(found)
+  }
+  NULL
+}
+
+# stop early, with a clear message, on input that would otherwise fail inside dbarts or stan4bart
+check_input <- function(formula, data, uses_stan4bart) {
+  outcome <- gsub("`", "", paste(deparse(formula[[2]]), collapse = " "))
+  if (!outcome %in% names(data)) {
+    stop("The outcome must be a column of `data`. Not found: ", outcome,
+         ". Add a transformed outcome to `data` as a new column first.", call. = FALSE)
+  }
+  if (!is.numeric(data[[outcome]]) && !is.logical(data[[outcome]])) {
+    stop("The outcome must be numeric. Code a yes/no outcome as 0 and 1.", call. = FALSE)
+  }
+
+  # the predictors to score: those inside bart(), or all of them if there is no bart()
+  scored <- formula
+  in_bart <- find_bart(formula[[3]])
+  if (!is.null(in_bart)) scored[[3]] <- in_bart[[2]]
+  scored <- attr(terms(scored, data = data), "term.labels")
+  scored <- gsub("`", "", scored[!grepl("|", scored, fixed = TRUE)])
+  unknown <- setdiff(scored, names(data))
+  if (length(unknown) > 0) {
+    stop("Each scored predictor must be a column of `data`. Not found: ", paste(unknown, collapse = ", "),
+         ". Add transformed predictors and products to `data` as new columns first.", call. = FALSE)
+  }
+
+  # dbarts drops rows with missing values, but stan4bart fails on them unless only the outcome is missing
+  if (uses_stan4bart) {
+    used <- setdiff(intersect(c(scored, all.vars(formula)), names(data)), outcome)
+    missing <- used[vapply(data[used], anyNA, logical(1))]
+    if (length(missing) > 0) {
+      stop("Missing values in: ", paste(missing, collapse = ", "),
+           ". Remove those rows or fill in the values first.", call. = FALSE)
+    }
+  }
+}
+
 # The predictor table BART was fitted on. Tree variable numbers refer to its columns, so names must come from here
 bart_predictors <- function(bart_model) {
   if (inherits(bart_model, "stan4bartFit")) X <- bart_model$bartData@x
@@ -98,8 +143,10 @@ outcome_scale <- function(bart_model, n_chains) {
 #' * A categorical predictor is scored one category at a time, such as `site.B : x1`, so
 #'   categories of the same predictor also appear as pairs.
 #' * A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.
-#' * Transformations such as `log(x1)` and products such as `x1 * x2` are not supported in the
-#'   formula. Add them to `data` as columns first.
+#' * Transformations such as `log(x1)` and products such as `x1 * x2` are not supported for the
+#'   outcome or the scored predictors. Add them to `data` as columns first.
+#' * Rows with a missing outcome are dropped. Rows with missing predictors are dropped if the model
+#'   has nothing outside `bart()`. Otherwise the function stops and names the columns.
 #'
 #' The first run in a session may download Python packages through
 #' \href{https://rstudio.github.io/reticulate/}{reticulate}.
@@ -136,7 +183,9 @@ calc.interaction <- function(formula, data, power = 2.5,
   term_labels <- attr(terms(formula, data = data), "term.labels")
   in_bart <- grepl("^bart\\(", term_labels)
   has_groups <- any(grepl("|", term_labels, fixed = TRUE))
-  if (!has_groups && (all(in_bart) || !any(in_bart))){
+  uses_bart2 <- !has_groups && (all(in_bart) || !any(in_bart))
+  check_input(formula, data, uses_stan4bart = !uses_bart2)
+  if (uses_bart2){
     predictors <- names(separate_data(formula,data)[[2]])
     bart_formula <- reformulate(paste0("`", predictors, "`"), response = formula[[2]])
     # same chains, iterations and seed as the stan4bart call below
