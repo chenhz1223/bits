@@ -1,8 +1,6 @@
-#' @importFrom dplyr %>% group_by mutate ungroup cur_group_id summarize_all
+#' @importFrom dplyr %>% group_by mutate ungroup cur_group_id
 #' @importFrom stan4bart stan4bart
-#' @importFrom comprehenr to_list
-#' @importFrom reticulate py r_to_py
-#' @importFrom stats as.formula quantile reformulate terms
+#' @importFrom stats as.formula reformulate terms
 # stan4bart needs lme4 installed to run, but lists it only as optional
 #' @importFrom lme4 glmerControl
 NULL
@@ -15,22 +13,6 @@ NULL
 # load the package's own Python file
 bits_shap <- function() {
   reticulate::import_from_path("bits_shap", path = system.file("python", package = "bits", mustWork = TRUE))
-}
-
-# run shapley values
-run_shap_int <- function(tree_df, X, n_samples, avg_forest=T, combine_chains=T){ 
-  X <- t(X)
-  trees_class <- class(trees)[1]
-  if (trees_class == "arviz.data.inference_data.InferenceData"){ 
-    shap_ints <- py$return_shap_pymc(tree_df,X,n_samples=n_samples) 
-  } 
-  else if (trees_class=="data.frame"){
-    shap_ints <- py$run_shap_trees(r_to_py(tree_df),r_to_py(as.data.frame(X)),n_samples = n_samples)
-  } 
-  else {
-    return(NULL)
-  }
-  return(shap_ints)
 }
 
 separate_data <- function(formula, data) {
@@ -248,38 +230,3 @@ bart_explain <- function(bart_model, dat.orig){
   colnames(int.df)<-int.names[lower.tri(var.int)]
   return(int.df)
 }
-
-return.mod<-function(dat, int.vars, outcome_variable, random_effect_column = NULL){
-  mod<-brm(formula <- create.formula(data, outcome_variable, random_effect_column),seed=42, prior=prior(normal(0,5)), cores=4,  data=dat, refresh=0)
-  mod<-add_criterion(mod,c("loo", "waic"))
-  return(mod)
-}
-
-return.int<-function(int.df,qT_,pT){
-  threshold<-quantile(as.vector(as.matrix(int.df)),qT_)
-  int.extract<-do.call(c,as.vector(int.df %>% summarize_all(function(x){mean(x>=threshold)>pT})))
-  return(names(int.extract[int.extract]))
-}
-
-int.var2txt<-function(int.vars){
-  if (length(int.vars)>0){
-    int.txt<-paste(paste(int.vars,collapse="+")," + ")
-  } else {
-    int.txt <- ""
-  }
-  return(int.txt)
-}
-
-grid.search<-function(int.df, dat, outcome_variable, random_effect_column = NULL, pT=0., qT= seq(0.3,1.,by=0.05)){
-  interactions<-to_list(for (qT_ in qT) return.int(int.df, qT_, pT))
-  names(interactions)<-as.character(qT)
-  new_interactions<-interactions[!duplicated(interactions)]
-  for (nm in names(new_interactions)){
-    new_interactions[[nm]]<-int.var2txt(new_interactions[[nm]])
-  }
-  new_interactions[["NULL"]]<-""
-  mods<-to_list(for (int.vars in new_interactions) return.mod(dat, int.vars, outcome_variable, random_effect_column))  # algorithm="meanfield", tol_rel_obj=1e-6, iter=10000)
-  names(mods)<-c(unlist(new_interactions)[1:(length(new_interactions)-1)],"NULL")
-  return(mods)
-}
-
