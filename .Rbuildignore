@@ -4,3 +4,6 @@
 ^\.venv$
 ^Python$
 ^dev$
+^LICENSE\.md$
+^simulation$
+^\.simlib$

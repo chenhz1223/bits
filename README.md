@@ -88,4 +88,4 @@ I used Claude, an AI assistant made by Anthropic, to find and fix bugs and to dr
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE.md](LICENSE.md).

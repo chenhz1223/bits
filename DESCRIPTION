@@ -4,8 +4,8 @@ Version: 0.0.0.9000
 Authors@R: 
     person("Chenhao", "Zhao", , "czhao1223@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-5607-7443"))
-Description: Intersction extraction tools based on bayesian mixed-effect models.
-License: MIT
+Description: Interaction extraction tools based on Bayesian mixed-effect models.
+License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports:
