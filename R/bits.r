@@ -1,12 +1,21 @@
-library(reticulate)
-library(dbarts)
-library(abind)
-library(stan4bart)
-library(tidyverse)
-library(comprehenr)
+#' @importFrom dplyr %>% group_by mutate ungroup cur_group_id summarize_all
+#' @importFrom stan4bart stan4bart
+#' @importFrom comprehenr to_list
+#' @importFrom reticulate py r_to_py
+#' @importFrom stats as.formula quantile reformulate terms
+# stan4bart needs lme4 installed to run, but lists it only as optional
+#' @importFrom lme4 glmerControl
+NULL
 
-# Load python module
-source_python("./python/bits.py")
+# Python packages that inst/python/bits_shap.py needs. reticulate sets them up on first use
+.onLoad <- function(libname, pkgname) {
+  reticulate::py_require(c("shap", "numpy", "pandas", "tqdm"))
+}
+
+# load the package's own Python file
+bits_shap <- function() {
+  reticulate::import_from_path("bits_shap", path = system.file("python", package = "bits", mustWork = TRUE))
+}
 
 # run shapley values
 run_shap_int <- function(tree_df, X, n_samples, avg_forest=T, combine_chains=T){ 
@@ -36,16 +45,29 @@ separate_data <- function(formula, data) {
   return(list(dependent_matrix, independent_matrix))
 }
 
+# The predictor table BART was fitted on. Tree variable numbers refer to its columns, so names must come from here
+bart_predictors <- function(bart_model) {
+  if (inherits(bart_model, "stan4bartFit")) X <- bart_model$bartData@x
+  else X <- bart_model$fit$data@x
+  if (ncol(X) < 2) stop("Interactions need at least 2 predictors inside bart().")
+  return(X)
+}
+
 #' @export
 calc.interaction <- function(formula, data, power = 2.5,
                              base = 0.5, n_trees = 50){
-  X_df <- separate_data(formula,data)[[2]]
-  X <- as.matrix(X_df)
   formula_tmp <- paste0(as.character(formula)[2], as.character(formula)[1],as.character(formula)[3])
-  # if the formula does not have random effects, then we use bart instead of stan4bart
-  if (is.null(attr(terms(formula, data = data), "term.labels"))){
-    bart_model <- bart(formula = formula_tmp, data = data, 
-                       power = power, base = base, n_trees = n_trees, keepTrees = TRUE)
+  # stan4bart needs a term outside bart(), such as (1 | group). If there is none, use bart2 instead
+  term_labels <- attr(terms(formula, data = data), "term.labels")
+  in_bart <- grepl("^bart\\(", term_labels)
+  has_groups <- any(grepl("|", term_labels, fixed = TRUE))
+  if (!has_groups && (all(in_bart) || !any(in_bart))){
+    predictors <- names(separate_data(formula,data)[[2]])
+    bart_formula <- reformulate(paste0("`", predictors, "`"), response = formula[[2]])
+    # same chains, iterations and seed as the stan4bart call below
+    bart_model <- dbarts::bart2(bart_formula, data = data, power = power, base = base, n.trees = n_trees,
+                        n.chains = 4, n.threads = 4, n.burn = 1000, n.samples = 1000,
+                        seed = 42, keepTrees = TRUE)
   }
   else{
       eval(parse(text = paste0("bart_model <- stan4bart(formula=", formula_tmp, ",data,",
@@ -54,20 +76,20 @@ calc.interaction <- function(formula, data, power = 2.5,
                            ",keepTrees=T",
                            "))")))
   }
+  X <- bart_predictors(bart_model)
   trees <- dbarts::extract(bart_model, "trees")
-  tree.df <- trees %>% group_by(chain,sample,tree) %>% 
-    mutate(n=n()) %>% ungroup() %>% group_by(chain,sample) %>%
-    mutate(posterior_sample = cur_group_id(),not_remove=any(n>3)) %>% ungroup() %>% filter(not_remove)
+  # keep every draw: one whose trees cannot hold an interaction scores 0
+  tree.df <- trees %>% group_by(chain,sample) %>%
+    mutate(posterior_sample = cur_group_id()) %>% ungroup()
   tree.df <- tree.df %>% mutate(tree_id = paste0(chain,"_",sample,"_",tree))
-  shap.ints <- aperm(abind(py$run_shap_trees(tree.df,X),along=3),c(3,1,2))
-  shap.ints.final<-apply(array_reshape(shap.ints,
-                                       c(dim(shap.ints)[1]/n_trees,n_trees,ncol(X),ncol(X))),c(1,3,4),mean)
+  # one score per draw and pair: |sum of signed SHAP values over trees|, averaged over observations
+  shap.ints.final <- bits_shap()$run_shap_trees(tree.df,X)
   var.int<-matrix(1:prod(dim(shap.ints.final)[2:3]),nrow=dim(shap.ints.final)[2],byrow=T)
-  int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)]]
+  int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)],drop=FALSE]
   int.names<-var.int
   for (i in 1:ncol(var.int)){
     for (j in 1:nrow(var.int)){
-      int.names[i,j]<-paste(as.character(names(X_df)[i])," : ",as.character(names(X_df)[j]),sep="")
+      int.names[i,j]<-paste(as.character(colnames(X)[i])," : ",as.character(colnames(X)[j]),sep="")
     }
   }
   colnames(int.df)<-int.names[lower.tri(var.int)]
@@ -76,26 +98,21 @@ calc.interaction <- function(formula, data, power = 2.5,
 
 bart_explain <- function(bart_model, dat.orig){
   trees <- dbarts::extract(bart_model, "trees")
-  tree.df <- trees %>% group_by(chain,sample,tree) %>% 
-    mutate(n=n()) %>% ungroup() %>% group_by(chain,sample) %>%
-    mutate(posterior_sample = cur_group_id(),not_remove=any(n>3)) %>% ungroup() %>% filter(not_remove)
+  # keep every draw: one whose trees cannot hold an interaction scores 0
+  tree.df <- trees %>% group_by(chain,sample) %>%
+    mutate(posterior_sample = cur_group_id()) %>% ungroup()
   tree.df <- tree.df %>% mutate(tree_id = paste0(chain,"_",sample,"_",tree))
-  n_trees <- max(unique(tree.df$tree))
   
-  dat <- dat.orig %>% select(names(bart_model[["frame"]])) 
-  to_rm <- c(as.character(bart_model[["formula"]][[2]]), names(dat)[ncol(dat)])
-  X_df <- dat[,!colnames(dat) %in% to_rm]
-  X <- as.matrix(X_df)
+  X <- as.matrix(dat.orig[, colnames(bart_predictors(bart_model)), drop = FALSE])
   
-  shap.ints <- aperm(abind(py$run_shap_trees(tree.df,X),along=3),c(3,1,2))
-  shap.ints.final<-apply(array_reshape(shap.ints,
-                                       c(dim(shap.ints)[1]/n_trees,n_trees,ncol(X),ncol(X))),c(1,3,4),mean)
+  # one score per draw and pair: |sum of signed SHAP values over trees|, averaged over observations
+  shap.ints.final <- bits_shap()$run_shap_trees(tree.df,X)
   var.int<-matrix(1:prod(dim(shap.ints.final)[2:3]),nrow=dim(shap.ints.final)[2],byrow=T)
-  int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)]]
+  int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)],drop=FALSE]
   int.names<-var.int
   for (i in 1:ncol(var.int)){
     for (j in 1:nrow(var.int)){
-      int.names[i,j]<-paste(as.character(names(X_df)[i]),":",as.character(names(X_df)[j]),sep="")
+      int.names[i,j]<-paste(as.character(colnames(X)[i]),":",as.character(colnames(X)[j]),sep="")
     }
   }
   colnames(int.df)<-int.names[lower.tri(var.int)]
