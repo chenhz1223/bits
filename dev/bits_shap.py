@@ -1,4 +1,4 @@
-# SHAP interaction values for BART trees. Loaded by the R package
+# SHAP interaction values for BART trees, as v0.1.0 computed them. Only save_python_scores.R uses this file
 import copy
 import numpy as np
 import shap

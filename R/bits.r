@@ -1,19 +1,8 @@
-#' @importFrom dplyr %>% group_by mutate ungroup cur_group_id
 #' @importFrom stan4bart stan4bart
 #' @importFrom stats as.formula reformulate terms
 # stan4bart needs lme4 installed to run, but lists it only as optional
 #' @importFrom lme4 glmerControl
 NULL
-
-# Python packages that inst/python/bits_shap.py needs. reticulate sets them up on first use
-.onLoad <- function(libname, pkgname) {
-  reticulate::py_require(c("shap", "numpy", "pandas", "tqdm"))
-}
-
-# load the package's own Python file
-bits_shap <- function() {
-  reticulate::import_from_path("bits_shap", path = system.file("python", package = "bits", mustWork = TRUE))
-}
 
 separate_data <- function(formula, data) {
   formula_text <- as.character(formula)
@@ -139,9 +128,6 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   outcome or the scored predictors. Add them to `data` as columns first.
 #' * Rows with a missing outcome are dropped. Rows with missing predictors are dropped if the model
 #'   has nothing outside `bart()`. Otherwise the function stops and names the columns.
-#'
-#' The first run in a session may download Python packages through
-#' \href{https://rstudio.github.io/reticulate/}{reticulate}.
 #'
 #' @return A data frame with one row per posterior draw (4000) and one column per pair, named like
 #'   `x2 : x1`.

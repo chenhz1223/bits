@@ -13,13 +13,6 @@ scores <- function(formula, data, n_trees = 10) {
   r
 }
 
-# These tests need the Python packages and take several seconds each
-skip_if_no_shap <- function() {
-  skip_on_cran()
-  ok <- tryCatch({ bits_shap(); TRUE }, error = function(e) FALSE)
-  if (!ok) skip("Python package shap is not available")
-}
-
 # Runs calc.interaction() without the scoring step and returns the trees and predictors it would score
 passed_to_shap <- function(formula, data, n_trees = 10) {
   seen <- NULL

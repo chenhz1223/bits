@@ -8,12 +8,12 @@ Description: Interaction extraction tools based on Bayesian mixed-effect models.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 3.5.0)
 Imports:
     dbarts,
-    dplyr,
     lme4,
     Rcpp,
-    reticulate (>= 1.41),
     stan4bart,
     stats
 LinkingTo:

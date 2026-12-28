@@ -57,9 +57,6 @@ outcome or the scored predictors. Add them to \code{data} as columns first.
 \item Rows with a missing outcome are dropped. Rows with missing predictors are dropped if the model
 has nothing outside \code{bart()}. Otherwise the function stops and names the columns.
 }
-
-The first run in a session may download Python packages through
-\href{https://rstudio.github.io/reticulate/}{reticulate}.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}

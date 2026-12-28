@@ -1,8 +1,11 @@
 # Saves trees and their Python scores as test files, so the C++ code can be checked after Python is removed.
-# Run once from the package folder, while the scoring still runs in Python: Rscript dev/save_python_scores.R
+# Run from the package folder: Rscript dev/save_python_scores.R
+# Needs the R packages pkgload and reticulate, and the Python packages shap, numpy, pandas and tqdm
 # Every case is simulated. x1 and x2 have their own effects, and x3 and x4 interact.
 if (!requireNamespace("pkgload", quietly = TRUE)) stop("Install pkgload first.")
 pkgload::load_all(".", quiet = TRUE)
+reticulate::py_require(c("shap", "numpy", "pandas", "tqdm"))
+bits_shap <- reticulate::import_from_path("bits_shap", path = "dev")
 
 make_data <- function(n, p = 4) {
   d <- as.data.frame(matrix(rnorm(n * p), n, dimnames = list(NULL, paste0("x", 1:p))))
@@ -34,7 +37,7 @@ save_case <- function(model, n_draws = 12) {
   trees$posterior_sample <- match(draw, keep)
   trees <- trees[!is.na(trees$posterior_sample), c("posterior_sample", "tree", "n", "var", "value")]
   rownames(trees) <- NULL
-  list(trees = trees, X = X, scores = bits_shap()$run_shap_trees(trees, X))
+  list(trees = trees, X = X, scores = bits_shap$run_shap_trees(trees, X))
 }
 
 set.seed(2026)
@@ -64,7 +67,7 @@ on_split <- data.frame(posterior_sample = 1, tree = 1, n = c(9, 6, 4, 2, 3, 2, 1
                        value = c(0, 0, 1, -1, 0, -1, 1))
 grid <- as.matrix(expand.grid(x1 = c(-1, 0, 1), x2 = c(-1, 0, 1)))
 cases[["rows exactly on a split"]] <- list(trees = on_split, X = grid,
-                                           scores = bits_shap()$run_shap_trees(on_split, grid))
+                                           scores = bits_shap$run_shap_trees(on_split, grid))
 
 attr(cases, "made_with") <- c(shap = reticulate::import("shap")$`__version__`,
                               dbarts = as.character(packageVersion("dbarts")),

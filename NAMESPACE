@@ -2,13 +2,6 @@
 
 export(calc.interaction)
 importFrom(Rcpp,evalCpp)
-importFrom(dplyr,
-  "%>%",
-  cur_group_id,
-  group_by,
-  mutate,
-  ungroup
-)
 importFrom(lme4,glmerControl)
 importFrom(stan4bart,stan4bart)
 importFrom(stats,
