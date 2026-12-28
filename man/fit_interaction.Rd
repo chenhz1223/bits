@@ -73,7 +73,10 @@ d$y <- d$x1 + d$x2 + d$x3 * d$x4 + rnorm(10)[d$clinic] + rnorm(200, 0, 0.3)
 fit <- fit_interaction(y ~ bart(x1 + x2 + x3 + x4) + (1 | clinic), d)
 fit
 
-# 95\% interval for the score of one pair
-quantile(fit$scores[["x4 : x3"]], c(0.025, 0.975))
+# all pairs, and how often each one ranks first
+summary(fit)
 \dontshow{\}) # examplesIf}
+}
+\seealso{
+\code{\link[=summary.bits_fit]{summary.bits_fit()}} for the ranking table.
 }

@@ -19,6 +19,8 @@
 #' * `formula`: the model formula, as text.
 #' * `settings`: the settings used, from `power` to `seed`.
 #'
+#' @seealso [summary.bits_fit()] for the ranking table.
+#'
 #' @examplesIf interactive()
 #' # x3 and x4 interact, and each of 10 clinics has its own level
 #' set.seed(1)
@@ -29,8 +31,8 @@
 #' fit <- fit_interaction(y ~ bart(x1 + x2 + x3 + x4) + (1 | clinic), d)
 #' fit
 #'
-#' # 95% interval for the score of one pair
-#' quantile(fit$scores[["x4 : x3"]], c(0.025, 0.975))
+#' # all pairs, and how often each one ranks first
+#' summary(fit)
 #' @export
 fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
                             chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42) {
@@ -52,13 +54,14 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
 #' @export
 print.bits_fit <- function(x, ...) {
   n_chains <- length(x$scale)
-  means <- sort(colMeans(x$scores), decreasing = TRUE)
-  shown <- means[seq_len(min(5, length(means)))]
+  pairs <- summary(x)
+  shown <- utils::head(pairs, 5)
   cat("BART model with interaction scores\n",
       x$formula, "\n",
       nrow(x$X), " rows, ", ncol(x$X), " scored predictors, ",
       n_chains, if (n_chains == 1) " chain with " else " chains with ", nrow(x$scores) / n_chains, " draws each\n\n",
-      "Average score, highest ", length(shown), " of ", length(means), " pairs:\n", sep = "")
-  print(signif(shown, 3))
+      "Highest ", nrow(shown), " of ", nrow(pairs), " pairs, with 95% intervals. ",
+      "`first` and `top3` are shares of the draws:\n", sep = "")
+  print(shown, digits = 2, row.names = FALSE)
   invisible(x)
 }

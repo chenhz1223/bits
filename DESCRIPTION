@@ -15,7 +15,8 @@ Imports:
     lme4,
     Rcpp,
     stan4bart,
-    stats
+    stats,
+    utils
 LinkingTo:
     Rcpp
 Suggests:

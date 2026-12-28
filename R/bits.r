@@ -1,5 +1,5 @@
 #' @importFrom stan4bart stan4bart
-#' @importFrom stats as.formula reformulate terms
+#' @importFrom stats as.formula quantile reformulate terms
 # stan4bart needs lme4 installed to run, but lists it only as optional
 #' @importFrom lme4 glmerControl
 NULL
