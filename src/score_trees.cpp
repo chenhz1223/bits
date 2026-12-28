@@ -107,16 +107,13 @@ void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, std::vector<double
   }
 }
 
+// Adds up the signed values over the trees of each draw, and hands them to `use` one draw at a time.
 // `draw` counts from 1, and the nodes of each draw and each tree are next to each other
-// [[Rcpp::export]]
-Rcpp::NumericVector score_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value,
-                                    Rcpp::NumericVector n, Rcpp::NumericMatrix X, int n_draws) {
+template <typename Use>
+void for_each_draw(const Rcpp::IntegerVector& draw, const Nodes& nodes, const Rcpp::NumericMatrix& X, Use use) {
   const int n_nodes = draw.size();
   const size_t rows = X.nrow(), columns = X.ncol();
-  const Nodes nodes = {var.begin(), value.begin(), n.begin()};
-
-  Rcpp::NumericVector scores(Rcpp::Dimension(n_draws, columns, columns));  // starts at 0
-  std::vector<double> signed_values(rows * columns * columns);
+  std::vector<double> signed_values(rows * columns * columns);  // rows x columns x columns
   std::vector<Leaf> leaves;
 
   int node = 0;
@@ -126,23 +123,48 @@ Rcpp::NumericVector score_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVecto
     int end = node;
     while (end < n_nodes && draw[end] == d) end++;
 
-    // add the signed values over the trees of this draw
     std::fill(signed_values.begin(), signed_values.end(), 0.0);
     while (node < end) {
       leaves.clear();
       node = collect_leaves(nodes, node, end, {}, leaves);
       for (const Leaf& leaf : leaves) add_leaf(leaf, X, signed_values);
     }
+    use(d - 1, signed_values);
+  }
+}
 
-    // then take the absolute value and average over rows
+// The score of every pair in every draw: draws x columns x columns
+// [[Rcpp::export]]
+Rcpp::NumericVector score_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value,
+                                    Rcpp::NumericVector n, Rcpp::NumericMatrix X, int n_draws) {
+  const size_t rows = X.nrow(), columns = X.ncol();
+  Rcpp::NumericVector scores(Rcpp::Dimension(n_draws, columns, columns));  // starts at 0
+
+  for_each_draw(draw, {var.begin(), value.begin(), n.begin()}, X, [&](int d, const std::vector<double>& signed_values) {
+    // take the absolute value and average over rows
     for (size_t a = 0; a < columns; a++) {
       for (size_t b = a + 1; b < columns; b++) {
         double total = 0.0;
         for (size_t row = 0; row < rows; row++) total += std::fabs(signed_values[row + rows * (a + columns * b)]);
-        scores[(d - 1) + n_draws * (a + columns * b)] = total / rows;
-        scores[(d - 1) + n_draws * (b + columns * a)] = total / rows;
+        scores[d + n_draws * (a + columns * b)] = total / rows;
+        scores[d + n_draws * (b + columns * a)] = total / rows;
       }
     }
-  }
+  });
   return scores;
+}
+
+// The signed values of one pair, before the absolute value and the average: rows x draws.
+// `first` and `second` are columns of X, counted from 1
+// [[Rcpp::export]]
+Rcpp::NumericMatrix pair_values_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value,
+                                    Rcpp::NumericVector n, Rcpp::NumericMatrix X, int n_draws, int first, int second) {
+  const size_t rows = X.nrow(), columns = X.ncol();
+  const size_t a = std::min(first, second) - 1, b = std::max(first, second) - 1;
+  Rcpp::NumericMatrix values(rows, n_draws);  // starts at 0
+
+  for_each_draw(draw, {var.begin(), value.begin(), n.begin()}, X, [&](int d, const std::vector<double>& signed_values) {
+    for (size_t row = 0; row < rows; row++) values(row, d) = signed_values[row + rows * (a + columns * b)];
+  });
+  return values;
 }

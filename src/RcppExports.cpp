@@ -26,9 +26,28 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// pair_values_cpp
+Rcpp::NumericMatrix pair_values_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value, Rcpp::NumericVector n, Rcpp::NumericMatrix X, int n_draws, int first, int second);
+RcppExport SEXP _bits_pair_values_cpp(SEXP drawSEXP, SEXP varSEXP, SEXP valueSEXP, SEXP nSEXP, SEXP XSEXP, SEXP n_drawsSEXP, SEXP firstSEXP, SEXP secondSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type draw(drawSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type var(varSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type value(valueSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type n(nSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type X(XSEXP);
+    Rcpp::traits::input_parameter< int >::type n_draws(n_drawsSEXP);
+    Rcpp::traits::input_parameter< int >::type first(firstSEXP);
+    Rcpp::traits::input_parameter< int >::type second(secondSEXP);
+    rcpp_result_gen = Rcpp::wrap(pair_values_cpp(draw, var, value, n, X, n_draws, first, second));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_bits_score_trees_cpp", (DL_FUNC) &_bits_score_trees_cpp, 6},
+    {"_bits_pair_values_cpp", (DL_FUNC) &_bits_pair_values_cpp, 8},
     {NULL, NULL, 0}
 };
 

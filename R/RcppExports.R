@@ -5,3 +5,7 @@ score_trees_cpp <- function(draw, var, value, n, X, n_draws) {
     .Call(`_bits_score_trees_cpp`, draw, var, value, n, X, n_draws)
 }
 
+pair_values_cpp <- function(draw, var, value, n, X, n_draws, first, second) {
+    .Call(`_bits_pair_values_cpp`, draw, var, value, n, X, n_draws, first, second)
+}
+

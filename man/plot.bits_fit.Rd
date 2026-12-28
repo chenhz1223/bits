@@ -4,17 +4,27 @@
 \alias{plot.bits_fit}
 \title{Plot how strongly the pairs interact}
 \usage{
-\method{plot}{bits_fit}(x, type = c("strength", "heatmap"), pairs = 10, level = 0.95, ...)
+\method{plot}{bits_fit}(
+  x,
+  type = c("strength", "heatmap", "shape"),
+  pairs = 10,
+  level = 0.95,
+  pair = NULL,
+  ...
+)
 }
 \arguments{
 \item{x}{A fit from \code{\link[=fit_interaction]{fit_interaction()}}.}
 
-\item{type}{\code{"strength"} for the highest pairs with intervals, or \code{"heatmap"} for the average score of
-every pair.}
+\item{type}{\code{"strength"} for the highest pairs with intervals, \code{"heatmap"} for the average score of
+every pair, or \code{"shape"} for how one pair interacts.}
 
 \item{pairs}{How many pairs to show in the strength plot.}
 
-\item{level}{Width of the interval in the strength plot, such as 0.95 for a 95\% interval.}
+\item{level}{Width of the intervals in the strength and shape plots, such as 0.95 for a 95\% interval.}
+
+\item{pair}{The two predictors to show in the shape plot, such as \code{c("x3", "x4")}. The first one goes on
+the x-axis and the second one sets the color. By default, this is the pair with the highest average score.}
 
 \item{...}{Not used.}
 }
@@ -23,11 +33,11 @@ A \code{ggplot} object, which can be changed with the functions of the \code{ggp
 loop or a function, use \code{\link[=print]{print()}} to draw it.
 }
 \description{
-Draws the scores of a fit, either as the highest pairs with their intervals or as a heatmap of all pairs.
+Draws the highest pairs with their intervals, a heatmap of all pairs, or the shape of one interaction.
 }
 \details{
-The plots show the same numbers as \code{\link[=summary.bits_fit]{summary.bits_fit()}}. Scores are in the units of the outcome, or on
-the probit scale for a yes/no outcome.
+The strength plot and the heatmap show the same numbers as \code{\link[=summary.bits_fit]{summary.bits_fit()}}. Scores are in the units
+of the outcome, or on the probit scale for a yes/no outcome.
 
 The strength plot starts at 0 because scores are never negative. A pair whose interval is far from 0 and
 far from the other pairs stands out. An interval above 0 is not a test: noise alone also gives scores
@@ -35,6 +45,18 @@ above 0.
 
 The colors of the heatmap run from 0 to the highest score in this fit. A dark cell is therefore strong
 only compared with the other pairs, so check the numbers in the legend.
+
+The shape plot has one point per row of the data. Its height is the interaction value: how much the two
+predictors together move the prediction for that row up or down, beyond what each does alone. The point
+is the average over the draws and the pale line is the interval. As in the scores, SHAP splits an
+interaction equally between the two predictors, so the height is one half of the full effect. The score
+of a pair is the average distance of these values from 0, taken in each draw. BART pulls effects towards
+0, most strongly in small datasets, so the values tend to be smaller than the true ones.
+
+Points are blue where the second predictor is low, gray near its median and orange where it is high. If
+the interaction is a product, \code{x3 * x4}, the points form a cross: the orange ones rise from left to right
+and the blue ones fall. Some shape can appear even when nothing interacts, so look at the ranking and the
+size of the values first.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
@@ -46,6 +68,7 @@ d$y <- d$x1 + d$x2 + d$x3 * d$x4 + rnorm(200, 0, 0.3)
 fit <- fit_interaction(y ~ x1 + x2 + x3 + x4, d)
 plot(fit)
 plot(fit, type = "heatmap")
+plot(fit, type = "shape", pair = c("x3", "x4"))
 
 # change the plot with ggplot2
 plot(fit) + ggplot2::ggtitle("Simulated data")
