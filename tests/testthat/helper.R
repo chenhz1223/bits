@@ -30,3 +30,9 @@ passed_to_shap <- function(formula, data, n_trees = 10) {
   seen$result <- scores(formula, data, n_trees)
   c(seen["trees"], seen["X"], list(result = seen$result))
 }
+
+# largest difference between two sets of pair scores, on BART's own scale. The diagonal is not an interaction
+largest_gap <- function(a, b) {
+  pairs <- array(rep(row(diag(dim(a)[2])) != col(diag(dim(a)[2])), each = dim(a)[1]), dim(a))
+  max(abs(a - b)[pairs])
+}
