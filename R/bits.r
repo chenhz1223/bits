@@ -110,6 +110,7 @@ outcome_scale <- function(bart_model, n_chains) {
 #' @param data A data frame with the variables in `formula`.
 #' @param power,base Settings of the tree prior. A split at depth d has prior probability
 #'   `base / (1 + d)^power`, so a larger `power` or a smaller `base` gives smaller trees.
+#'   The defaults are the usual BART values from Chipman et al. (2010).
 #' @param n_trees Number of trees in each posterior draw.
 #'
 #' @details
@@ -167,8 +168,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #' # 95% interval for the score of one pair
 #' quantile(scores[["x4 : x3"]], c(0.025, 0.975))
 #' @export
-calc.interaction <- function(formula, data, power = 2.5,
-                             base = 0.5, n_trees = 50){
+calc.interaction <- function(formula, data, power = 2,
+                             base = 0.95, n_trees = 50){
   # the fixed seed below also resets the user's random numbers, so put them back at the end, even after an error
   state <- random_state()
   on.exit(restore_random_state(state))

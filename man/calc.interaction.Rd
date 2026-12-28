@@ -4,7 +4,7 @@
 \alias{calc.interaction}
 \title{Score variable interactions with BART}
 \usage{
-calc.interaction(formula, data, power = 2.5, base = 0.5, n_trees = 50)
+calc.interaction(formula, data, power = 2, base = 0.95, n_trees = 50)
 }
 \arguments{
 \item{formula}{A model formula. To model groups, put the predictors inside \code{bart()} and add a
@@ -13,7 +13,8 @@ group term, such as \code{y ~ bart(x1 + x2) + (1 | clinic)}. Without groups, use
 \item{data}{A data frame with the variables in \code{formula}.}
 
 \item{power, base}{Settings of the tree prior. A split at depth d has prior probability
-\code{base / (1 + d)^power}, so a larger \code{power} or a smaller \code{base} gives smaller trees.}
+\code{base / (1 + d)^power}, so a larger \code{power} or a smaller \code{base} gives smaller trees.
+The defaults are the usual BART values from Chipman et al. (2010).}
 
 \item{n_trees}{Number of trees in each posterior draw.}
 }
