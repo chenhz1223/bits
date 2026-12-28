@@ -67,10 +67,12 @@ See `?calc.interaction` for the details.
 ## Limits
 
 - **Scores are never negative, so some pair always comes first.** With the interaction removed from the example above, the highest pair scored 0.020. Look at how far a pair stands out, not only at its rank. `bits` does not give a cutoff or a significance test.
-- **It can miss interactions.** In simulations with 10 predictors, 200 rows and a medium interaction, the real pair came first in 90 of 100 datasets. It dropped to 74 with strongly curved effects and to 25 with predictors correlated at 0.6. Weak interactions have not been tested with the current default trees. With the earlier, smaller trees (`power = 2.5, base = 0.5`), a weak one came first in 5 of 100 datasets with 200 rows and in 56 with 500 rows.
-- **Variables that do not interact can come first.** With strongly curved effects and no interaction at all, the two curved variables came first in 48 of 100 datasets.
-- **Scores are often too small, and the intervals are not reliable.** In the same simulations, a medium interaction scored 43% of its true size on average, or 50% with curved effects. The 95% intervals contained the true score in 47 and 67 of 100 datasets.
-- **A linear model can do better.** With the earlier trees, a linear mixed model with all product terms ranked the real pair first as often or more often in most settings, but it was given the exact shape of the interaction. `bits` did better when effects were curved or the interaction was a step.
+- **It can miss weak interactions in small data.** We simulated 100 datasets per setting, with 10 predictors and the default trees. With 200 rows, the real pair came first in 17 of 100 datasets when the interaction was weak, 90 when it was medium and 100 when it was strong. With 500 rows it was 83, 100 and 100.
+- **Correlated predictors and curved effects cause wrong rankings.** For the same medium interaction and 200 rows, the real pair came first in 22 of 100 datasets with predictors correlated at 0.6, and in 76 with strongly curved effects.
+- **Variables that do not interact can come first.** With no interaction at all, the two predictors with the strongest effects of their own came first in 21 to 52 of 100 datasets, depending on the setting.
+- **Scores are often too small, and the intervals are not reliable.** With 200 rows, a medium interaction scored 38% of its true size on average. The 95% intervals contained the true score in 23 to 93 of 100 datasets, depending on the setting.
+- **A linear model can do better.** A linear mixed model with all product terms ranked the real pair first as often or more often in most settings, but it was given the exact shape of the interaction. `bits` did better when effects were curved or the interaction was a step.
+- **Scores can change a little between runs.** With groups, repeating the same call can occasionally give slightly different scores, even with the fixed seed.
 - **Only predictors inside `bart()` are scored.** A predictor outside it enters as a straight line.
 - **Categorical predictors are scored one category at a time,** not as a whole.
 - **Yes/no outcomes must be coded 0 and 1.** Their scores are on the probit scale.
