@@ -106,7 +106,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #' **Model.** If the formula has a term outside `bart()`, the model is fitted with
 #' [stan4bart::stan4bart()]. Otherwise it is fitted with [dbarts::bart2()]. Both use 4 chains, with
 #' 1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers are not
-#' affected.
+#' affected. With groups, repeating the same call can occasionally give slightly different scores,
+#' even with the fixed seed.
 #'
 #' **Score.** For each draw, the signed SHAP interaction values of a pair are added over the trees.
 #' The score is the absolute value of that sum, averaged over the observations. Effects that cancel
