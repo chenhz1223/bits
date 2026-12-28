@@ -41,7 +41,7 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
   check_whole_number(draws, "draws")
   check_whole_number(cores, "cores")
   check_whole_number(seed, "seed", smallest = 0)
-  kept <- keep_model(fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed))
+  kept <- fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed)
   structure(list(scores = score_pairs(kept$trees, kept$X, kept$scale),
                  trees = kept$trees, X = kept$X, scale = kept$scale,
                  # as text, because a formula also carries the variables around it, which would be saved with the fit

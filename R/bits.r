@@ -179,18 +179,47 @@ calc.interaction <- function(formula, data, power = 2,
                   chains = chains, warmup = warmup, draws = draws, cores = cores, seed = seed)$scores
 }
 
-# Fits the BART model that fit_interaction() scores
+# Column names such as `x 2` stop stan4bart, so give them simple names for the fit. `original` has the user's names,
+# named by the simple ones
+simplify_names <- function(formula, data) {
+  odd <- names(data)[make.names(names(data)) != names(data)]
+  start <- "bits_name_"
+  while (any(startsWith(names(data), start))) start <- paste0(start, "_")  # never reuse a name from the data
+  simple <- sprintf("%s%d_", start, seq_along(odd))
+  if (length(odd) > 0) {
+    names(data)[match(odd, names(data))] <- simple
+    renamed <- do.call(substitute, list(formula, stats::setNames(lapply(simple, as.name), odd)))
+    formula <- as.formula(renamed, env = environment(formula))
+  }
+  list(formula = formula, data = data, original = stats::setNames(odd, simple))
+}
+
+# Puts the user's names back. A category of a factor is named after its column, such as `my site.B`
+restore_names <- function(columns, original) {
+  for (simple in names(original)) {
+    renamed <- startsWith(columns, simple)
+    columns[renamed] <- paste0(original[[simple]], substring(columns[renamed], nchar(simple) + 1))
+  }
+  columns
+}
+
+# Fits the BART model that fit_interaction() scores, and returns what keep_model() keeps of it
 fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed) {
   # the fixed seed below also resets the user's random numbers, so put them back at the end, even after an error
   state <- random_state()
   on.exit(restore_random_state(state))
+  user_formula <- formula
+  user_data <- data
+  simplified <- simplify_names(formula, data)
+  formula <- simplified$formula
+  data <- simplified$data
   formula_tmp <- paste0(as.character(formula)[2], as.character(formula)[1],as.character(formula)[3])
   # stan4bart needs a term outside bart(), such as (1 | group). If there is none, use bart2 instead
   term_labels <- attr(terms(formula, data = data), "term.labels")
   in_bart <- grepl("^bart\\(", term_labels)
   has_groups <- any(grepl("|", term_labels, fixed = TRUE))
   uses_bart2 <- !has_groups && (all(in_bart) || !any(in_bart))
-  check_input(formula, data, uses_stan4bart = !uses_bart2)
+  check_input(user_formula, user_data, uses_stan4bart = !uses_bart2)
   if (uses_bart2){
     predictors <- names(separate_data(formula,data)[[2]])
     bart_formula <- reformulate(paste0("`", predictors, "`"), response = formula[[2]])
@@ -207,7 +236,9 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
                            ",keepTrees=T",
                            "))")))
   }
-  bart_model
+  kept <- keep_model(bart_model)
+  colnames(kept$X) <- restore_names(colnames(kept$X), simplified$original)
+  kept
 }
 
 # The same scores for a model that is already fitted

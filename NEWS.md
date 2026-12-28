@@ -4,6 +4,7 @@
 * `calc.interaction()` and `fit_interaction()` have new options for the number of chains, warm-up draws, kept draws and cores, and for the seed. The defaults have not changed.
 * `summary()` of a fit gives a table of all pairs: the average score, its interval, and the share of posterior draws in which the pair ranks first or in the top 3.
 * `plot()` of a fit draws the highest pairs with their intervals, or a heatmap of all pairs. This needs the `ggplot2` package.
+* Column names that need backticks in a formula, such as `` `x 2` ``, no longer stop with an error.
 
 # bits 0.2.0
 
