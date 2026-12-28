@@ -1,0 +1,49 @@
+# The C++ scores. None of these tests need Python
+
+test_that("C++ gives the saved Python scores", {
+  cases <- readRDS(test_path("fixtures", "python_scores.rds"))
+  for (case in names(cases)) {
+    expect_lt(largest_gap(score_trees(cases[[case]]$trees, cases[[case]]$X), cases[[case]]$scores), 1e-10, label = case)
+  }
+})
+
+# A random tree with splits down to `depth`, as rows of nodes in the order dbarts uses
+random_tree <- function(depth, p, n = 2^12) {
+  if (depth == 0) return(data.frame(n = n, var = -1, value = rnorm(1)))
+  n_left <- sample(seq(depth^2, n - depth^2), 1)
+  rbind(data.frame(n = n, var = sample(p, 1), value = rnorm(1)),
+        random_tree(depth - 1, p, n_left), random_tree(depth - 1, p, n - n_left))
+}
+
+test_that("C++ agrees with the slow checker on trees much deeper than BART's", {
+  set.seed(1)
+  X <- matrix(rnorm(20 * 7), 20)
+  trees <- do.call(rbind, lapply(1:6, function(i) {
+    cbind(posterior_sample = (i + 1) %/% 2, tree = (i - 1) %% 2 + 1, random_tree(4, p = 7, n = 1e6))
+  }))
+  slow <- slow_scores(trees, X)
+  expect_gt(largest_gap(slow, 0 * slow), 0.1)
+  expect_lt(largest_gap(score_trees(trees, X), slow), 1e-10)
+})
+
+test_that("the order of the trees does not matter", {
+  case <- readRDS(test_path("fixtures", "python_scores.rds"))[["groups"]]
+  shuffled <- do.call(rbind, rev(split(case$trees, list(case$trees$tree, case$trees$posterior_sample), drop = TRUE)))
+  expect_equal(score_trees(shuffled, case$X), score_trees(case$trees, case$X), tolerance = 1e-12)
+})
+
+test_that("draws without any interaction score 0", {
+  trees <- data.frame(posterior_sample = c(1, 2, 2, 2), tree = 1, n = c(4, 4, 2, 2), var = c(-1, 1, -1, -1),
+                      value = c(1, 0, -1, 1))
+  X <- cbind(x1 = c(-1, -1, 1, 1), x2 = c(-1, 1, -1, 1))
+  expect_equal(score_trees(trees, X), array(0, c(2, 2, 2)))
+})
+
+test_that("broken trees stop with a message", {
+  X <- cbind(x1 = c(-1, 1), x2 = c(-1, 1))
+  whole <- data.frame(posterior_sample = 1, tree = 1, n = c(2, 1, 1), var = c(1, -1, -1), value = c(0, 1, 2))
+  expect_error(score_trees(whole[1, ], X), "incomplete")
+  expect_error(score_trees(whole[1:2, ], X), "incomplete")
+  whole$var[1] <- 3
+  expect_error(score_trees(whole, X), "more predictors")
+})

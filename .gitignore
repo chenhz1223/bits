@@ -54,3 +54,8 @@ bits.Rproj
 Python/__pycache__/
 .DS_Store
 .pileline
+
+# Compiled code
+src/*.o
+src/*.so
+src/*.dll

@@ -12,9 +12,12 @@ Imports:
     dbarts,
     dplyr,
     lme4,
+    Rcpp,
     reticulate (>= 1.41),
     stan4bart,
     stats
+LinkingTo:
+    Rcpp
 Suggests:
     testthat (>= 3.2.0)
 Config/testthat/edition: 3
