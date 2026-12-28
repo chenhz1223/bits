@@ -13,7 +13,7 @@ install.packages("remotes")
 remotes::install_github("chenhz1223/bits")
 ```
 
-The SHAP step runs in Python. You don't need to set it up: the first time you score a model, `reticulate` downloads Python and the packages `bits` needs. That requires an internet connection.
+`bits` contains C++ code, so installing it from GitHub needs a C++ compiler. On a Mac, run `xcode-select --install` in Terminal. On Windows, install [Rtools](https://cran.r-project.org/bin/windows/Rtools/). You don't need Python.
 
 ## Example
 
@@ -50,7 +50,7 @@ weight : dose   0.010 0.000 0.031
 weight : age    0.009 0.000 0.030
 ```
 
-The real pair stands out. Its true score in this dataset is 0.349.
+The real pair stands out. Its true score in this dataset is 0.349. Your numbers may differ slightly on another computer or with other package versions.
 
 Without groups, leave out the group term: `y ~ age + dose + weight + marker`.
 
@@ -75,7 +75,7 @@ See `?calc.interaction` for the details.
 - **Categorical predictors are scored one category at a time,** not as a whole.
 - **Yes/no outcomes must be coded 0 and 1.** Their scores are on the probit scale.
 - **Transformations** such as `log(dose)` must be added to the data as columns before they can be scored.
-- **It has only been run on macOS so far.**
+- **It has mostly been run on macOS.** The tests also passed on one Linux machine. It has not been run on Windows.
 
 The `Python` folder holds earlier experiments with other models. They are not part of the R package, and some no longer run with current Python packages.
 
@@ -83,7 +83,7 @@ The `Python` folder holds earlier experiments with other models. They are not pa
 
 [`bartMan`](https://CRAN.R-project.org/package=bartMan) visualizes variable importance and interactions, with their uncertainty, for models from `BART`, `dbarts` and `bartMachine`.
 
-`bits` builds on [`stan4bart`](https://CRAN.R-project.org/package=stan4bart) and [`dbarts`](https://CRAN.R-project.org/package=dbarts) for the models, and on [`shap`](https://github.com/shap/shap) for the interaction values.
+`bits` builds on [`stan4bart`](https://CRAN.R-project.org/package=stan4bart) and [`dbarts`](https://CRAN.R-project.org/package=dbarts) for the models. It computes the interaction values with its own C++ code, which is tested against saved results from the Python package [`shap`](https://github.com/shap/shap).
 
 ## Use of AI
 
