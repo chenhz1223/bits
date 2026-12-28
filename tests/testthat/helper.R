@@ -20,13 +20,13 @@ skip_if_no_shap <- function() {
   if (!ok) skip("Python package shap is not available")
 }
 
-# Runs calc.interaction() without Python and returns the trees and predictors it would score
+# Runs calc.interaction() without the scoring step and returns the trees and predictors it would score
 passed_to_shap <- function(formula, data, n_trees = 10) {
   seen <- NULL
-  local_mocked_bindings(bits_shap = function() list(run_shap_trees = function(trees, X) {
+  local_mocked_bindings(score_trees = function(trees, X) {
     seen <<- list(trees = trees, X = X)
     array(0, c(length(unique(trees$posterior_sample)), ncol(X), ncol(X)))
-  }))
+  })
   seen$result <- scores(formula, data, n_trees)
   c(seen["trees"], seen["X"], list(result = seen$result))
 }

@@ -195,50 +195,31 @@ calc.interaction <- function(formula, data, power = 2.5,
                            "))")))
   }
   X <- bart_predictors(bart_model)
-  trees <- dbarts::extract(bart_model, "trees")
-  # keep every draw: one whose trees cannot hold an interaction scores 0
-  tree.df <- trees %>% group_by(chain,sample) %>%
-    mutate(posterior_sample = cur_group_id()) %>% ungroup()
-  tree.df <- tree.df %>% mutate(tree_id = paste0(chain,"_",sample,"_",tree))
-  # one score per draw and pair: |sum of signed SHAP values over trees|, averaged over observations
-  shap.ints.final <- bits_shap()$run_shap_trees(tree.df,X)
-  # put the scores in the outcome's units. Rows are draws, and each draw uses the factor of its chain
-  draw_chain <- tree.df$chain[match(seq_len(dim(shap.ints.final)[1]), tree.df$posterior_sample)]
-  shap.ints.final <- shap.ints.final * outcome_scale(bart_model, max(draw_chain))[draw_chain]
-  var.int<-matrix(1:prod(dim(shap.ints.final)[2:3]),nrow=dim(shap.ints.final)[2],byrow=T)
-  int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)],drop=FALSE]
-  int.names<-var.int
-  for (i in 1:ncol(var.int)){
-    for (j in 1:nrow(var.int)){
-      int.names[i,j]<-paste(as.character(colnames(X)[i])," : ",as.character(colnames(X)[j]),sep="")
-    }
-  }
-  colnames(int.df)<-int.names[lower.tri(var.int)]
-  return(int.df)
+  score_model(bart_model, X, separator = " : ")
 }
 
+# The same scores for a model that is already fitted
 bart_explain <- function(bart_model, dat.orig){
-  trees <- dbarts::extract(bart_model, "trees")
-  # keep every draw: one whose trees cannot hold an interaction scores 0
-  tree.df <- trees %>% group_by(chain,sample) %>%
-    mutate(posterior_sample = cur_group_id()) %>% ungroup()
-  tree.df <- tree.df %>% mutate(tree_id = paste0(chain,"_",sample,"_",tree))
-  
   X <- as.matrix(dat.orig[, colnames(bart_predictors(bart_model)), drop = FALSE])
-  
-  # one score per draw and pair: |sum of signed SHAP values over trees|, averaged over observations
-  shap.ints.final <- bits_shap()$run_shap_trees(tree.df,X)
+  score_model(bart_model, X, separator = ":")
+}
+
+# Scores every pair in every draw: a data frame with one row per draw and one column per pair
+score_model <- function(bart_model, X, separator) {
+  trees <- as.data.frame(dbarts::extract(bart_model, "trees"))
+  # number the draws 1, 2, ... through the chains. Every draw is kept, even if its trees cannot hold an interaction
+  n_samples <- max(trees$sample)
+  trees$posterior_sample <- (trees$chain - 1) * n_samples + trees$sample
+
+  scores <- score_trees(trees, X)
   # put the scores in the outcome's units. Rows are draws, and each draw uses the factor of its chain
-  draw_chain <- tree.df$chain[match(seq_len(dim(shap.ints.final)[1]), tree.df$posterior_sample)]
-  shap.ints.final <- shap.ints.final * outcome_scale(bart_model, max(draw_chain))[draw_chain]
-  var.int<-matrix(1:prod(dim(shap.ints.final)[2:3]),nrow=dim(shap.ints.final)[2],byrow=T)
-  int.df<-as.data.frame(t(apply(shap.ints.final,c(1),c)))[,var.int[lower.tri(var.int)],drop=FALSE]
-  int.names<-var.int
-  for (i in 1:ncol(var.int)){
-    for (j in 1:nrow(var.int)){
-      int.names[i,j]<-paste(as.character(colnames(X)[i]),":",as.character(colnames(X)[j]),sep="")
-    }
-  }
-  colnames(int.df)<-int.names[lower.tri(var.int)]
-  return(int.df)
+  n_chains <- max(trees$chain)
+  scores <- scores * rep(outcome_scale(bart_model, n_chains), each = n_samples)
+
+  # one column per pair: x2 : x1, x3 : x1, ..., x3 : x2, ...
+  p <- ncol(X)
+  pairs <- which(lower.tri(diag(p)), arr.ind = TRUE)
+  result <- lapply(seq_len(nrow(pairs)), function(k) scores[, pairs[k, "row"], pairs[k, "col"]])
+  names(result) <- paste0(colnames(X)[pairs[, "row"]], separator, colnames(X)[pairs[, "col"]])
+  as.data.frame(result, optional = TRUE)
 }

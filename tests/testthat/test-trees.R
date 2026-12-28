@@ -1,4 +1,4 @@
-# What calc.interaction() hands to the SHAP step. No Python needed
+# What calc.interaction() hands to the scoring step
 
 test_that("node counts, draws and names are right with groups", {
   skip_on_cran()
