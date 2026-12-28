@@ -7,7 +7,7 @@ class(hand_made) <- "bits_fit"
 
 test_that("averages, order and ranking shares are right", {
   s <- summary(hand_made, top = 2)
-  expect_equal(names(s), c("pair", "mean", "lower", "upper", "first", "top2"))
+  expect_equal(names(s), c("pair", "mean", "lower", "upper", "first", "top2", "first_se"))
   expect_equal(s$pair, c("c : a", "c : b", "b : a"))
   expect_equal(s$mean, c(2.5, 2.25, 1))
   # c : a wins draw 1, b : a draw 2 and c : b draw 3. Nothing wins draw 4
@@ -27,6 +27,21 @@ test_that("pairs that tie for first both count", {
   tied$scores <- data.frame(`b : a` = c(2, 1), `c : a` = c(2, 0), `c : b` = c(1, 0), check.names = FALSE)
   s <- summary(tied)
   expect_equal(s$first[match(c("b : a", "c : a", "c : b"), s$pair)], c(1, 0.5, 0))
+})
+
+test_that("`first_se` is the standard error of the ranking share between chains", {
+  two <- hand_made
+  two$scale <- c(1, 1)
+  # c : a wins draw 1 and b : a draw 2, in chain 1. c : b wins draw 3, in chain 2. So each share is 0.5 in one chain
+  # and 0 in the other: a standard deviation of 0.5 / sqrt(2), divided by sqrt(2)
+  expect_equal(summary(two)$first_se, c(0.25, 0.25, 0.25))
+  two$scores <- rbind(two$scores, two$scores[c(1, 1), ])  # three chains, and c : a wins all of the last one
+  two$scale <- c(1, 1, 1)
+  s <- summary(two)
+  expect_equal(s$first_se[s$pair == "c : a"], sd(c(0.5, 0, 1)) / sqrt(3))
+  # with one chain there is nothing to compare
+  two$scale <- 1
+  expect_true(all(is.na(summary(two)$first_se)))
 })
 
 test_that("a model with one pair works", {

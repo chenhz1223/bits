@@ -109,7 +109,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   `base / (1 + d)^power`, so a larger `power` or a smaller `base` gives smaller trees.
 #'   The defaults are the usual BART values from Chipman et al. (2010).
 #' @param n_trees Number of trees in each posterior draw.
-#' @param chains Number of separate runs of the sampler. Each one starts from the beginning.
+#' @param chains Number of separate runs of the sampler. Each one starts from the beginning. For final
+#'   results we recommend 40, which gives a more repeatable ranking: see [summary.bits_fit()].
 #' @param warmup Number of draws at the start of each chain that are thrown away.
 #' @param draws Number of draws kept from each chain, after the warm-up. More draws take more time and memory.
 #' @param cores Number of processor cores to use. More cores than `chains` do not help. Using 1 core

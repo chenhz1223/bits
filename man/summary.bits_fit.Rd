@@ -11,7 +11,7 @@
 
 \item{level}{Width of the interval for the score, such as 0.95 for a 95\% interval.}
 
-\item{top}{How many places count as the top for the last column.}
+\item{top}{How many places count as the top, for the column \code{top3}.}
 
 \item{...}{Not used.}
 }
@@ -23,6 +23,8 @@ A data frame with the columns:
 \item \code{lower}, \code{upper}: the ends of the interval for the score.
 \item \code{first}: the share of draws in which the pair ranks first.
 \item \code{top3}: the share of draws in which it is among the first 3. The name follows \code{top}.
+\item \code{first_se}: the standard error of \code{first}, from the spread between chains. It is \code{NA} if the fit has one
+chain.
 }
 }
 \description{
@@ -41,6 +43,20 @@ when there are fewer pairs, so look at the size of the score as well.
 
 A pair with a score of 0 in a draw does not count as first or in the top there. The column \code{first}
 can therefore add up to less than 1.
+
+\code{first_se} warns of an unstable ranking. It is the standard error of the share \code{first}: the standard deviation
+of the share between the chains, divided by the square root of the number of chains. It estimates how much
+the share would vary if the whole fit were repeated with other seeds. In our simulation, the share of the
+highest pair in a second fit was within 3 standard errors of the first in 91\% to 95\% of the datasets. It is
+a rough guide, above all with few chains: with 4 chains, datasets with an unstable ranking had a larger
+\code{first_se} than stable ones in only 74.5\% of comparisons, just below the 75\% we had asked for beforehand.
+A small value does not prove that the ranking is stable.
+
+\strong{For final results}, we recommend 40 chains, \code{fit_interaction(..., chains = 40)}. In two simulations, we
+fitted 100 datasets with 200 rows and 10 predictors twice, with different seeds. The shares changed by at
+most 0.10 in 76\% and 65\% of the datasets with the default settings, and in 98\% and 99\% with 40 chains, which
+took 8 to 11 times as long. This makes the ranking more repeatable. It did not clearly find the real pair
+more often.
 
 The intervals describe the spread of the draws. In our simulations they often missed the true score,
 so do not read them as reliable 95\% intervals.

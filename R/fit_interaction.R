@@ -63,5 +63,9 @@ print.bits_fit <- function(x, ...) {
       "Highest ", nrow(shown), " of ", nrow(pairs), " pairs, with 95% intervals. ",
       "`first` and `top3` are shares of the draws:\n", sep = "")
   print(shown, digits = 2, row.names = FALSE)
+  if (n_chains > 1) {
+    cat("\n`first_se` is the standard error of `first`. If it is large for the highest pair, a new fit could rank\n",
+        "the pairs differently. More chains make it smaller: see ?summary.bits_fit\n", sep = "")
+  }
   invisible(x)
 }
