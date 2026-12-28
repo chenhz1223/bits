@@ -1,4 +1,4 @@
-# bits 0.0.0.9000
+# bits 0.1.0.9000
 
 * The SHAP interaction values are now computed in C++ inside `bits`, instead of by the Python package `shap`. The method and the scores are unchanged: on 13 saved test cases, the new code matches the Python scores to within 1e-10.
 * `calc.interaction()` is faster. On 6 simulated datasets with 200 rows, 10 predictors and a random effect, a call took about 4 seconds on average instead of 66 (6 calls at once on one Mac).
