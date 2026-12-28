@@ -69,6 +69,14 @@ check_input <- function(formula, data, uses_stan4bart) {
   }
 }
 
+# stop early if a setting that must be a whole number is something else
+check_whole_number <- function(value, name, smallest = 1) {
+  if (!is.numeric(value) || length(value) != 1 || !is.finite(value) || value != round(value) ||
+      value < smallest || value > .Machine$integer.max) {
+    stop("`", name, "` must be one whole number, ", smallest, " or higher.", call. = FALSE)
+  }
+}
+
 # The predictor table BART was fitted on. Tree variable numbers refer to its columns, so names must come from here
 bart_predictors <- function(bart_model) {
   if (inherits(bart_model, "stan4bartFit")) X <- bart_model$bartData@x
@@ -101,12 +109,19 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   `base / (1 + d)^power`, so a larger `power` or a smaller `base` gives smaller trees.
 #'   The defaults are the usual BART values from Chipman et al. (2010).
 #' @param n_trees Number of trees in each posterior draw.
+#' @param chains Number of separate runs of the sampler. Each one starts from the beginning.
+#' @param warmup Number of draws at the start of each chain that are thrown away.
+#' @param draws Number of draws kept from each chain, after the warm-up. More draws take more time and memory.
+#' @param cores Number of processor cores to use. More cores than `chains` do not help. Using 1 core
+#'   gives slightly different scores than using 2 or more, even with the same seed.
+#' @param seed A whole number that fixes the random numbers. Try a few seeds to see how much the scores
+#'   depend on it.
 #'
 #' @details
 #' **Model.** If the formula has a term outside `bart()`, the model is fitted with
-#' [stan4bart::stan4bart()]. Otherwise it is fitted with [dbarts::bart2()]. Both use 4 chains, with
-#' 1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers are not
-#' affected. With groups, repeating the same call can occasionally give slightly different scores,
+#' [stan4bart::stan4bart()]. Otherwise it is fitted with [dbarts::bart2()]. By default, both use 4
+#' chains, with 1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers
+#' are not affected. With groups, repeating the same call can occasionally give slightly different scores,
 #' even with the fixed seed.
 #'
 #' **Score.** For each draw, the signed SHAP interaction values of a pair are added over the trees.
@@ -130,8 +145,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #' * Rows with a missing outcome are dropped. Rows with missing predictors are dropped if the model
 #'   has nothing outside `bart()`. Otherwise the function stops and names the columns.
 #'
-#' @return A data frame with one row per posterior draw (4000) and one column per pair, named like
-#'   `x2 : x1`.
+#' @return A data frame with one row per posterior draw (4000 by default) and one column per pair,
+#'   named like `x2 : x1`. The draws of the first chain come first, then those of the second, and so on.
 #'
 #' @seealso [fit_interaction()] gives the same scores and also keeps the fitted trees.
 #'
@@ -158,12 +173,14 @@ outcome_scale <- function(bart_model, n_chains) {
 #' quantile(scores[["x4 : x3"]], c(0.025, 0.975))
 #' @export
 calc.interaction <- function(formula, data, power = 2,
-                             base = 0.95, n_trees = 50){
-  fit_interaction(formula, data, power = power, base = base, n_trees = n_trees)$scores
+                             base = 0.95, n_trees = 50,
+                             chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42){
+  fit_interaction(formula, data, power = power, base = base, n_trees = n_trees,
+                  chains = chains, warmup = warmup, draws = draws, cores = cores, seed = seed)$scores
 }
 
 # Fits the BART model that fit_interaction() scores
-fit_bart <- function(formula, data, power, base, n_trees) {
+fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed) {
   # the fixed seed below also resets the user's random numbers, so put them back at the end, even after an error
   state <- random_state()
   on.exit(restore_random_state(state))
@@ -179,12 +196,13 @@ fit_bart <- function(formula, data, power, base, n_trees) {
     bart_formula <- reformulate(paste0("`", predictors, "`"), response = formula[[2]])
     # same chains, iterations and seed as the stan4bart call below
     bart_model <- dbarts::bart2(bart_formula, data = data, power = power, base = base, n.trees = n_trees,
-                        n.chains = 4, n.threads = 4, n.burn = 1000, n.samples = 1000,
-                        seed = 42, keepTrees = TRUE)
+                        n.chains = chains, n.threads = cores, n.burn = warmup, n.samples = draws,
+                        seed = seed, keepTrees = TRUE)
   }
   else{
       eval(parse(text = paste0("bart_model <- stan4bart(formula=", formula_tmp, ",data,",
-                           "cores = 4, seed = 42, verbose = 1, ",
+                           "chains = ", chains, ", iter = ", warmup + draws, ", warmup = ", warmup,
+                           ", cores = ", cores, ", seed = ", seed, ", verbose = 1, ",
                            "bart_args= list(power=", power, ",base=", base, ",n.trees=",n_trees, 
                            ",keepTrees=T",
                            "))")))
@@ -203,6 +221,7 @@ bart_explain <- function(bart_model, dat.orig){
 # stan4bart or dbarts loses its trees when it is saved to a file and opened again
 keep_model <- function(bart_model) {
   trees <- as.data.frame(dbarts::extract(bart_model, "trees"))
+  if (is.null(trees$chain)) trees$chain <- 1  # the column is left out when there is only one chain
   n_draws <- max(trees$sample)
   n_chains <- max(trees$chain)
   # number the draws 1, 2, ... through the chains. Every draw is kept, even if its trees cannot hold an interaction

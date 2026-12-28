@@ -17,7 +17,7 @@
 #' * `X`: the predictor table the trees were fitted on. `var` in `trees` is a column number of `X`.
 #' * `scale`: for each chain, the number that turns a value from the trees into the units of the outcome.
 #' * `formula`: the model formula, as text.
-#' * `settings`: the values of `power`, `base` and `n_trees`.
+#' * `settings`: the settings used, from `power` to `seed`.
 #'
 #' @examplesIf interactive()
 #' # x3 and x4 interact, and each of 10 clinics has its own level
@@ -32,13 +32,20 @@
 #' # 95% interval for the score of one pair
 #' quantile(fit$scores[["x4 : x3"]], c(0.025, 0.975))
 #' @export
-fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50) {
-  kept <- keep_model(fit_bart(formula, data, power, base, n_trees))
+fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
+                            chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42) {
+  check_whole_number(chains, "chains")
+  check_whole_number(warmup, "warmup")
+  check_whole_number(draws, "draws")
+  check_whole_number(cores, "cores")
+  check_whole_number(seed, "seed", smallest = 0)
+  kept <- keep_model(fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed))
   structure(list(scores = score_pairs(kept$trees, kept$X, kept$scale),
                  trees = kept$trees, X = kept$X, scale = kept$scale,
                  # as text, because a formula also carries the variables around it, which would be saved with the fit
                  formula = paste(trimws(deparse(formula)), collapse = " "),
-                 settings = list(power = power, base = base, n_trees = n_trees)),
+                 settings = list(power = power, base = base, n_trees = n_trees, chains = chains, warmup = warmup,
+                                 draws = draws, cores = cores, seed = seed)),
             class = "bits_fit")
 }
 
@@ -50,7 +57,7 @@ print.bits_fit <- function(x, ...) {
   cat("BART model with interaction scores\n",
       x$formula, "\n",
       nrow(x$X), " rows, ", ncol(x$X), " scored predictors, ",
-      n_chains, " chains with ", nrow(x$scores) / n_chains, " draws each\n\n",
+      n_chains, if (n_chains == 1) " chain with " else " chains with ", nrow(x$scores) / n_chains, " draws each\n\n",
       "Average score, highest ", length(shown), " of ", length(means), " pairs:\n", sep = "")
   print(signif(shown, 3))
   invisible(x)

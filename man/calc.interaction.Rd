@@ -4,7 +4,18 @@
 \alias{calc.interaction}
 \title{Score variable interactions with BART}
 \usage{
-calc.interaction(formula, data, power = 2, base = 0.95, n_trees = 50)
+calc.interaction(
+  formula,
+  data,
+  power = 2,
+  base = 0.95,
+  n_trees = 50,
+  chains = 4,
+  warmup = 1000,
+  draws = 1000,
+  cores = 4,
+  seed = 42
+)
 }
 \arguments{
 \item{formula}{A model formula. To model groups, put the predictors inside \code{bart()} and add a
@@ -17,10 +28,22 @@ group term, such as \code{y ~ bart(x1 + x2) + (1 | clinic)}. Without groups, use
 The defaults are the usual BART values from Chipman et al. (2010).}
 
 \item{n_trees}{Number of trees in each posterior draw.}
+
+\item{chains}{Number of separate runs of the sampler. Each one starts from the beginning.}
+
+\item{warmup}{Number of draws at the start of each chain that are thrown away.}
+
+\item{draws}{Number of draws kept from each chain, after the warm-up. More draws take more time and memory.}
+
+\item{cores}{Number of processor cores to use. More cores than \code{chains} do not help. Using 1 core
+gives slightly different scores than using 2 or more, even with the same seed.}
+
+\item{seed}{A whole number that fixes the random numbers. Try a few seeds to see how much the scores
+depend on it.}
 }
 \value{
-A data frame with one row per posterior draw (4000) and one column per pair, named like
-\code{x2 : x1}.
+A data frame with one row per posterior draw (4000 by default) and one column per pair,
+named like \code{x2 : x1}. The draws of the first chain come first, then those of the second, and so on.
 }
 \description{
 Fits a Bayesian additive regression trees (BART) model and scores how strongly each pair of
@@ -29,9 +52,9 @@ posterior draw, so the spread of the draws shows how uncertain the score is.
 }
 \details{
 \strong{Model.} If the formula has a term outside \code{bart()}, the model is fitted with
-\code{\link[stan4bart:stan4bart]{stan4bart::stan4bart()}}. Otherwise it is fitted with \code{\link[dbarts:bart2]{dbarts::bart2()}}. Both use 4 chains, with
-1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers are not
-affected. With groups, repeating the same call can occasionally give slightly different scores,
+\code{\link[stan4bart:stan4bart]{stan4bart::stan4bart()}}. Otherwise it is fitted with \code{\link[dbarts:bart2]{dbarts::bart2()}}. By default, both use 4
+chains, with 1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers
+are not affected. With groups, repeating the same call can occasionally give slightly different scores,
 even with the fixed seed.
 
 \strong{Score.} For each draw, the signed SHAP interaction values of a pair are added over the trees.

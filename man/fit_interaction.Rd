@@ -4,7 +4,18 @@
 \alias{fit_interaction}
 \title{Fit a BART model once and keep its trees with the interaction scores}
 \usage{
-fit_interaction(formula, data, power = 2, base = 0.95, n_trees = 50)
+fit_interaction(
+  formula,
+  data,
+  power = 2,
+  base = 0.95,
+  n_trees = 50,
+  chains = 4,
+  warmup = 1000,
+  draws = 1000,
+  cores = 4,
+  seed = 42
+)
 }
 \arguments{
 \item{formula}{A model formula. To model groups, put the predictors inside \code{bart()} and add a
@@ -17,6 +28,18 @@ group term, such as \code{y ~ bart(x1 + x2) + (1 | clinic)}. Without groups, use
 The defaults are the usual BART values from Chipman et al. (2010).}
 
 \item{n_trees}{Number of trees in each posterior draw.}
+
+\item{chains}{Number of separate runs of the sampler. Each one starts from the beginning.}
+
+\item{warmup}{Number of draws at the start of each chain that are thrown away.}
+
+\item{draws}{Number of draws kept from each chain, after the warm-up. More draws take more time and memory.}
+
+\item{cores}{Number of processor cores to use. More cores than \code{chains} do not help. Using 1 core
+gives slightly different scores than using 2 or more, even with the same seed.}
+
+\item{seed}{A whole number that fixes the random numbers. Try a few seeds to see how much the scores
+depend on it.}
 }
 \value{
 An object of class \code{bits_fit}, a list with:
@@ -26,7 +49,7 @@ An object of class \code{bits_fit}, a list with:
 \item \code{X}: the predictor table the trees were fitted on. \code{var} in \code{trees} is a column number of \code{X}.
 \item \code{scale}: for each chain, the number that turns a value from the trees into the units of the outcome.
 \item \code{formula}: the model formula, as text.
-\item \code{settings}: the values of \code{power}, \code{base} and \code{n_trees}.
+\item \code{settings}: the settings used, from \code{power} to \code{seed}.
 }
 }
 \description{
