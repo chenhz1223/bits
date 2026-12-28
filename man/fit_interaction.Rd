@@ -78,5 +78,5 @@ summary(fit)
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=summary.bits_fit]{summary.bits_fit()}} for the ranking table.
+\code{\link[=summary.bits_fit]{summary.bits_fit()}} for the ranking table and \code{\link[=plot.bits_fit]{plot.bits_fit()}} for plots.
 }

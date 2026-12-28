@@ -12,6 +12,7 @@ Depends:
     R (>= 3.5.0)
 Imports:
     dbarts,
+    ggplot2,
     lme4,
     Rcpp,
     stan4bart,

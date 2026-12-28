@@ -1,0 +1,57 @@
+# The plots, on hand-made scores. What is checked is the data that ggplot2 draws
+
+hand_made <- list(scores = data.frame(`b : a` = c(1, 2, 1, 0), `c : a` = c(4, 1, 5, 0), `c : b` = c(3, 0, 6, 0),
+                                      check.names = FALSE),
+                  X = matrix(0, 4, 3, dimnames = list(NULL, c("a", "b", "c"))))
+class(hand_made) <- "bits_fit"
+
+test_that("the strength plot draws the numbers of the ranking table, strongest at the top", {
+  p <- plot(hand_made, level = 0.5)
+  s <- summary(hand_made, level = 0.5)
+  # y is 1 for the lowest line, so the first pair of the table has the highest y
+  lines <- ggplot2::layer_data(p, 1)
+  points <- ggplot2::layer_data(p, 2)
+  lines <- lines[order(-lines$y), ]
+  points <- points[order(-points$y), ]
+  expect_equal(points$x, s$mean)
+  expect_equal(lines$xmin, s$lower)
+  expect_equal(lines$xmax, s$upper)
+  expect_equal(rev(levels(p$data$pair)), s$pair)
+  expect_match(ggplot2::get_labs(p)$x, "50% interval", fixed = TRUE)
+})
+
+test_that("`pairs` limits the strength plot to the highest pairs", {
+  p <- plot(hand_made, pairs = 2)
+  expect_equal(as.character(p$data$pair), c("c : a", "c : b"))
+  expect_equal(nrow(plot(hand_made, pairs = 50)$data), 3)
+})
+
+test_that("each cell of the heatmap has the score of its own pair", {
+  p <- plot(hand_made, type = "heatmap")
+  means <- setNames(p$data$mean, paste(p$data$row, p$data$column))
+  expect_equal(means[c("b a", "c a", "c b")], c("b a" = 1, "c a" = 2.5, "c b" = 2.25))
+  expect_equal(nrow(ggplot2::layer_data(p)), 3)
+})
+
+test_that("wrong settings are refused", {
+  expect_error(plot(hand_made, type = "pie"), "should be one of")
+  expect_error(plot(hand_made, pairs = 0), "`pairs` must be one whole number", fixed = TRUE)
+})
+
+test_that("a real fit can be drawn, also with a categorical predictor", {
+  skip_on_cran()
+  d <- sim_data()
+  d$site <- factor(rep(c("A", "B", "C"), length.out = nrow(d)))
+  capture.output(fit <- fit_interaction(y ~ x1 + x3 + x4 + site, d, n_trees = 10))
+  strength <- plot(fit)
+  heatmap <- plot(fit, type = "heatmap")
+  file <- tempfile(fileext = ".pdf")
+  on.exit(unlink(file))
+  grDevices::pdf(file)
+  expect_no_warning(print(strength))
+  expect_no_warning(print(heatmap))
+  grDevices::dev.off()
+  expect_equal(as.character(strength$data$pair[1]), "x4 : x3")
+  expect_false(anyNA(heatmap$data$mean))
+  expect_equal(nrow(heatmap$data), ncol(fit$scores))
+})
