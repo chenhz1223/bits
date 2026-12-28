@@ -1,3 +1,7 @@
+# bits 0.2.0.9000
+
+* New function `fit_interaction()`. It gives the same scores as `calc.interaction()` and also keeps the fitted trees, so the result can be saved and opened again later.
+
 # bits 0.2.0
 
 * The SHAP interaction values are now computed in C++ inside `bits`, instead of by the Python package `shap`. The method and the scores are unchanged: on 13 saved test cases, the new code matches the Python scores to within 1e-10.

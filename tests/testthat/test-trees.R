@@ -4,7 +4,7 @@ test_that("node counts, draws and names are right with groups", {
   skip_on_cran()
   d <- sim_data(group_sd = 1)
   p <- passed_to_shap(y ~ bart(x1 + x2 + x3 + x4) + (1 | g), d)
-  roots <- p$trees[!duplicated(p$trees[c("chain", "sample", "tree")]), ]
+  roots <- p$trees[!duplicated(p$trees[c("posterior_sample", "tree")]), ]
   expect_true(all(roots$n == nrow(d)))
   expect_equal(nrow(p$result), 4000)
   expect_equal(colnames(p$X), c("x1", "x2", "x3", "x4"))

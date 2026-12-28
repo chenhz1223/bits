@@ -133,6 +133,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #' @return A data frame with one row per posterior draw (4000) and one column per pair, named like
 #'   `x2 : x1`.
 #'
+#' @seealso [fit_interaction()] gives the same scores and also keeps the fitted trees.
+#'
 #' @references
 #' Chipman HA, George EI, McCulloch RE (2010). BART: Bayesian additive regression trees.
 #' *The Annals of Applied Statistics*, 4(1), 266-298. \doi{10.1214/09-AOAS285}
@@ -157,6 +159,11 @@ outcome_scale <- function(bart_model, n_chains) {
 #' @export
 calc.interaction <- function(formula, data, power = 2,
                              base = 0.95, n_trees = 50){
+  fit_interaction(formula, data, power = power, base = base, n_trees = n_trees)$scores
+}
+
+# Fits the BART model that fit_interaction() scores
+fit_bart <- function(formula, data, power, base, n_trees) {
   # the fixed seed below also resets the user's random numbers, so put them back at the end, even after an error
   state <- random_state()
   on.exit(restore_random_state(state))
@@ -182,27 +189,36 @@ calc.interaction <- function(formula, data, power = 2,
                            ",keepTrees=T",
                            "))")))
   }
-  X <- bart_predictors(bart_model)
-  score_model(bart_model, X, separator = " : ")
+  bart_model
 }
 
 # The same scores for a model that is already fitted
 bart_explain <- function(bart_model, dat.orig){
-  X <- as.matrix(dat.orig[, colnames(bart_predictors(bart_model)), drop = FALSE])
-  score_model(bart_model, X, separator = ":")
+  kept <- keep_model(bart_model)
+  X <- as.matrix(dat.orig[, colnames(kept$X), drop = FALSE])
+  score_pairs(kept$trees, X, kept$scale, separator = ":")
 }
 
-# Scores every pair in every draw: a data frame with one row per draw and one column per pair
-score_model <- function(bart_model, X, separator) {
+# What scores and plots need from a fitted model. The trees are copied into a plain table, because a model from
+# stan4bart or dbarts loses its trees when it is saved to a file and opened again
+keep_model <- function(bart_model) {
   trees <- as.data.frame(dbarts::extract(bart_model, "trees"))
-  # number the draws 1, 2, ... through the chains. Every draw is kept, even if its trees cannot hold an interaction
-  n_samples <- max(trees$sample)
-  trees$posterior_sample <- (trees$chain - 1) * n_samples + trees$sample
-
-  scores <- score_trees(trees, X)
-  # put the scores in the outcome's units. Rows are draws, and each draw uses the factor of its chain
+  n_draws <- max(trees$sample)
   n_chains <- max(trees$chain)
-  scores <- scores * rep(outcome_scale(bart_model, n_chains), each = n_samples)
+  # number the draws 1, 2, ... through the chains. Every draw is kept, even if its trees cannot hold an interaction
+  draw <- (trees$chain - 1) * n_draws + trees$sample
+  list(trees = data.frame(posterior_sample = as.integer(draw), tree = as.integer(trees$tree), n = as.integer(trees$n),
+                          var = as.integer(trees$var), value = trees$value),
+       X = bart_predictors(bart_model),
+       scale = outcome_scale(bart_model, n_chains))
+}
+
+# Scores every pair in every draw: a data frame with one row per draw and one column per pair.
+# `scale` puts the scores in the outcome's units, with one factor per chain
+score_pairs <- function(trees, X, scale, separator = " : ") {
+  scores <- score_trees(trees, X)
+  # rows are draws, and each draw uses the factor of its chain
+  scores <- scores * rep(scale, each = nrow(scores) / length(scale))
 
   # one column per pair: x2 : x1, x3 : x1, ..., x3 : x2, ...
   p <- ncol(X)

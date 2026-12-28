@@ -83,3 +83,6 @@ Chipman HA, George EI, McCulloch RE (2010). BART: Bayesian additive regression t
 Lundberg SM, et al. (2020). From local explanations to global understanding with explainable AI
 for trees. \emph{Nature Machine Intelligence}, 2, 56-67. \doi{10.1038/s42256-019-0138-9}
 }
+\seealso{
+\code{\link[=fit_interaction]{fit_interaction()}} gives the same scores and also keeps the fitted trees.
+}

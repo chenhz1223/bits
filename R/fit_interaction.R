@@ -1,0 +1,57 @@
+#' Fit a BART model once and keep its trees with the interaction scores
+#'
+#' Does the same as [calc.interaction()], but also keeps the parts of the fitted model that the scores
+#' come from. The result can be saved with [saveRDS()] and opened again in a later session.
+#'
+#' @inheritParams calc.interaction
+#'
+#' @details
+#' See [calc.interaction()] for the model, how the scores are computed, and their limits.
+#'
+#' The result holds the predictor values of every row in the model, so take care when you share a saved
+#' file. It does not hold the original model from `stan4bart` or `dbarts`, so it cannot make predictions.
+#'
+#' @return An object of class `bits_fit`, a list with:
+#' * `scores`: the scores, exactly as [calc.interaction()] returns them.
+#' * `trees`: a data frame with one row per tree node, for all posterior draws.
+#' * `X`: the predictor table the trees were fitted on. `var` in `trees` is a column number of `X`.
+#' * `scale`: for each chain, the number that turns a value from the trees into the units of the outcome.
+#' * `formula`: the model formula, as text.
+#' * `settings`: the values of `power`, `base` and `n_trees`.
+#'
+#' @examplesIf interactive()
+#' # x3 and x4 interact, and each of 10 clinics has its own level
+#' set.seed(1)
+#' d <- data.frame(x1 = rnorm(200), x2 = rnorm(200), x3 = rnorm(200), x4 = rnorm(200),
+#'                 clinic = factor(rep(1:10, 20)))
+#' d$y <- d$x1 + d$x2 + d$x3 * d$x4 + rnorm(10)[d$clinic] + rnorm(200, 0, 0.3)
+#'
+#' fit <- fit_interaction(y ~ bart(x1 + x2 + x3 + x4) + (1 | clinic), d)
+#' fit
+#'
+#' # 95% interval for the score of one pair
+#' quantile(fit$scores[["x4 : x3"]], c(0.025, 0.975))
+#' @export
+fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50) {
+  kept <- keep_model(fit_bart(formula, data, power, base, n_trees))
+  structure(list(scores = score_pairs(kept$trees, kept$X, kept$scale),
+                 trees = kept$trees, X = kept$X, scale = kept$scale,
+                 # as text, because a formula also carries the variables around it, which would be saved with the fit
+                 formula = paste(trimws(deparse(formula)), collapse = " "),
+                 settings = list(power = power, base = base, n_trees = n_trees)),
+            class = "bits_fit")
+}
+
+#' @export
+print.bits_fit <- function(x, ...) {
+  n_chains <- length(x$scale)
+  means <- sort(colMeans(x$scores), decreasing = TRUE)
+  shown <- means[seq_len(min(5, length(means)))]
+  cat("BART model with interaction scores\n",
+      x$formula, "\n",
+      nrow(x$X), " rows, ", ncol(x$X), " scored predictors, ",
+      n_chains, " chains with ", nrow(x$scores) / n_chains, " draws each\n\n",
+      "Average score, highest ", length(shown), " of ", length(means), " pairs:\n", sep = "")
+  print(signif(shown, 3))
+  invisible(x)
+}
