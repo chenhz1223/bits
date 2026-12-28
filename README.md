@@ -4,7 +4,7 @@
 
 It supports grouped data, such as patients within clinics, through a random effect for the group.
 
-**Status:** version 0.1.0 is the first release. Functions may still change.
+**Status:** version 0.2.0. Functions may still change.
 
 ## Installation
 
