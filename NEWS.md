@@ -15,6 +15,7 @@
 * Printing a fit explains what `first_se` means, and when to use longer chains or more chains.
 * Plots and printed fits call their intervals posterior intervals, because in our simulations they often missed the true score.
 * Scoring and `summary()` are faster. The scores and ranks are exactly the same.
+* The shape plot and the heatmap need less memory and time, above all with many predictors. The plots look the same.
 
 # bits 0.3.0
 

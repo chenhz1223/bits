@@ -36,6 +36,8 @@ test_that("each cell of the heatmap has the score of its own pair", {
 
 test_that("wrong settings are refused", {
   expect_error(plot(hand_made, type = "pie"), "should be one of")
+  expect_error(plot(hand_made, type = "shape", level = 1), "level")
+  expect_error(plot(hand_made, type = "heatmap", level = 1), "level")
   expect_error(plot(hand_made, pairs = 0), "`pairs` must be one whole number", fixed = TRUE)
 })
 

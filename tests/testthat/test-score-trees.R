@@ -49,6 +49,24 @@ test_that("draws without any interaction score 0", {
   expect_equal(score_trees(trees, X), array(0, c(2, 2, 2)))
 })
 
+test_that("one pair keeps only its own values, also after a draw without the pair", {
+  X <- cbind(x1 = c(0, 0, 1, 1), x2 = c(0, 1, 0, 1), x3 = c(0, 1, 1, 0))
+  tree <- data.frame(posterior_sample = 1L, tree = 1L, n = c(4, 2, 1, 1, 2),
+                     var = c(2, 3, -1, -1, -1), value = c(0.5, 0.5, 1, 0, 0))
+  other <- tree
+  other$posterior_sample <- 2L
+  other$var[1] <- 1L
+  last <- tree
+  last$posterior_sample <- 3L
+  last$value[3] <- -1
+  trees <- rbind(tree, other, last)
+  signed <- pair_values(trees, X, c(2L, 3L))
+  expect_gt(sum(abs(signed[, 1])), 0)
+  expect_true(all(signed[, 2] == 0))
+  expect_equal(signed[, 3], -signed[, 1])
+  expect_equal(colMeans(abs(signed)), score_trees(trees, X)[, 2, 3])
+})
+
 test_that("opposite trees cancel exactly and leave the pair unranked", {
   X <- cbind(x1 = c(0, 0, 0, 1, 1), x2 = c(0, 1, 1, 0, 1))
   tree <- data.frame(posterior_sample = 1L, tree = 1L, n = c(5, 3, 1, 2, 2),

@@ -59,9 +59,9 @@
 plot.bits_fit <- function(x, type = c("strength", "heatmap", "shape"), pairs = 10, level = 0.95, pair = NULL, ...) {
   type <- match.arg(type)
   check_whole_number(pairs, "pairs")
-  ranking <- summary(x, level = level)
+  check_level(level)
   switch(type,
-         strength = plot_strength(ranking, pairs, level),
+         strength = plot_strength(summary(x, level = level), pairs, level),
          heatmap = plot_heatmap(colMeans(x$scores), names(x$predictors)),
          shape = plot_shape(x, if (is.null(pair)) highest_pair(x) else pair, level))
 }
@@ -133,12 +133,18 @@ plot_shape <- function(fit, pair, level) {
          ". Put it on the x-axis by naming it first in `pair`.", call. = FALSE)
   }
   values <- pair_values(fit$trees, fit$X, numbers, predictor_numbers(fit$predictors))
-  # put the values in the outcome's units. Columns are draws, and each draw uses the factor of its chain
-  values <- values * rep(fit$scale, each = length(values) / length(fit$scale))
-  ends <- apply(values, 1, quantile, probs = c((1 - level) / 2, (1 + level) / 2), names = FALSE)
+  # The average and the interval of each row, over the draws. A few rows at a time, because copies of the whole table
+  # would need much memory. Columns are draws, and each draw uses the factor of its chain to get the outcome's units
+  factors <- rep(fit$scale, each = ncol(values) / length(fit$scale))
+  blocks <- split(seq_len(nrow(values)), ceiling(seq_len(nrow(values)) / 100))
+  drawn <- do.call(cbind, lapply(blocks, function(rows) {
+    block <- values[rows, , drop = FALSE] * rep(factors, each = length(rows))
+    rbind(rowMeans(block), apply(block, 1, quantile, probs = c((1 - level) / 2, (1 + level) / 2), names = FALSE))
+  }))
   # two numbers, such as 0 and 1, are easier to tell apart with two separate colors
   if (length(unique(second)) <= 2) second <- factor(second)
-  points <- data.frame(x = first, second = second, value = rowMeans(values), lower = ends[1, ], upper = ends[2, ])
+  points <- data.frame(x = first, second = second, value = drawn[1, ], lower = drawn[2, ],
+                       upper = drawn[3, ])
   if (is.factor(second)) {
     colors <- ggplot2::scale_colour_manual(values = category_colors, name = pair[2])
   } else {

@@ -118,12 +118,13 @@ double pair_value(const Leaf& leaf, const std::vector<double>& passes, const std
 struct DrawValues {
   size_t rows, n_predictors;
   int only;                    // the one pair to compute, or -1 for all pairs
-  std::vector<double> values;  // rows x predictors x predictors
+  std::vector<double> values;  // rows x predictors x predictors, or only `rows` values for one pair
   std::vector<int> used;
   std::vector<char> is_used;
 
   DrawValues(size_t rows, size_t p, int only)
-      : rows(rows), n_predictors(p), only(only), values(rows * p * p), is_used(p * p) {}
+      : rows(rows), n_predictors(p), only(only), values(rows * (only < 0 ? p * p : 1)),
+        is_used(only < 0 ? p * p : 1) {}
 
   void clear() {
     for (int pair : used) {
@@ -133,6 +134,7 @@ struct DrawValues {
     used.clear();
   }
   double* column(int pair) {
+    if (only >= 0) pair = 0;  // add_leaf() asks for no other pair, so its values are the first and only column
     if (!is_used[pair]) {
       is_used[pair] = 1;
       used.push_back(pair);
@@ -299,7 +301,7 @@ Rcpp::NumericMatrix pair_values_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVecto
 
   const int pair = a + p * b;
   for_each_draw(draw, nodes, X, p, pair, [&](int d, const DrawValues& draw_values) {
-    for (size_t row = 0; row < rows; row++) values(row, d) = draw_values.values[row + rows * pair];
+    for (size_t row = 0; row < rows; row++) values(row, d) = draw_values.values[row];
   });
   return values;
 }
