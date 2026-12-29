@@ -4,19 +4,13 @@
 
 It supports grouped data, such as patients within clinics, through a random effect for the group.
 
-**Status:** version 0.3.0. Functions may still change.
+**Status:** version 0.4.0. Functions may still change.
 
 ## Installation
 
 ```r
 install.packages("remotes")
 remotes::install_github("chenhz1223/bits")
-```
-
-Some functions below, such as `compare_rankings()`, are new in version 0.4, which is not released yet. To try them:
-
-```r
-remotes::install_github("chenhz1223/bits", ref = "v0.4.0-dev")
 ```
 
 `bits` contains C++ code, so installing it from GitHub needs a C++ compiler. On a Mac, run `xcode-select --install` in Terminal. On Windows, install [Rtools](https://cran.r-project.org/bin/windows/Rtools/). You don't need Python.

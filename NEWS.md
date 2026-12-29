@@ -1,4 +1,4 @@
-# bits (development version)
+# bits 0.4.0
 
 * New function `compare_rankings()`. It shows whether two fits, such as the same model with two seeds, rank the pairs in the same way: the highest pair of each fit, the largest change in the share of first places, and how many of the top pairs are in both.
 * New function `compare_pairs()`. It shows how much higher one pair scores than another, and in how many posterior draws. The difference is taken within each draw, which overlapping intervals in a plot cannot show.
