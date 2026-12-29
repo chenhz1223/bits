@@ -51,7 +51,7 @@ print(summary(fit), digits = 2)
 
 The real pair stands out. Its true score in this dataset is 0.349. Your numbers may differ slightly on another computer or with other package versions.
 
-Without groups, leave out the group term: `y ~ age + dose + weight + marker`. For final results, we recommend `chains = 40`, which makes the ranking more repeatable but takes longer.
+Without groups, leave out the group term: `y ~ age + dose + weight + marker`. Start with the default 4 chains. If `diagnose_interactions(fit)` shows that they disagree, use longer chains. `?summary.bits_fit` explains when to use more chains instead.
 
 `plot(fit)` shows the same scores:
 
@@ -80,7 +80,7 @@ See `?calc.interaction` for the details.
 - **Correlated predictors and curved effects cause wrong rankings.** For the same medium interaction and 200 rows, the real pair came first in 22 of 100 datasets with predictors correlated at 0.6, and in 76 with strongly curved effects.
 - **Variables that do not interact can come first.** With no interaction at all, the two predictors with the strongest effects of their own came first in 21 to 52 of 100 datasets, depending on the setting.
 - **Categorical predictors with many categories rank too high.** With no interaction at all, 200 rows and 4, 10 or 20 predictors, a pair with a 6-category predictor came first in 86 to 96 of 100 datasets, although only 19% to 50% of the pairs had one. We tried two corrections with shuffled data and one with a different prior. None of them passed all the rules we had set beforehand.
-- **The ranking can change if you fit the model again.** With 10 predictors and the default 4 chains, the shares of first places changed by at most 0.10 in 76% and 65% of the datasets in two simulations. With 40 chains it was 98% and 99%. This makes the ranking more repeatable, not more correct.
+- **The ranking can change if you fit the model again.** With 10 predictors and the default 4 chains, the shares of first places changed by at most 0.10 in 76% and 65% of the datasets in two simulations. With 40 chains it was 98% and 99%, and with 4 chains that were 10 times as long 94% in the first one. This makes the ranking more repeatable, not more correct.
 - **Scores are often too small, and the intervals are not reliable.** With 200 rows, a medium interaction scored 38% of its true size on average. The 95% intervals contained the true score in 23 to 93 of 100 datasets, depending on the setting.
 - **A linear model can do better.** A linear mixed model with all product terms ranked the real pair first as often or more often in most settings, but it was given the exact shape of the interaction. `bits` did better when effects were curved or the interaction was a step.
 - **Scores can change a little between runs.** With groups, repeating the same call can occasionally give slightly different scores, even with the fixed seed.

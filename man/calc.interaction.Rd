@@ -30,8 +30,8 @@ The defaults are the usual BART values from Chipman et al. (2010).}
 
 \item{n_trees}{Number of trees in each posterior draw.}
 
-\item{chains}{Number of separate runs of the sampler. Each one starts from the beginning. For final
-results we recommend 40, which gives a more repeatable ranking: see \code{\link[=summary.bits_fit]{summary.bits_fit()}}.}
+\item{chains}{Number of separate runs of the sampler. Each one starts from the beginning. Start with the
+default. \code{\link[=summary.bits_fit]{summary.bits_fit()}} explains when to use longer chains and when to use more.}
 
 \item{warmup}{Number of draws at the start of each chain that are thrown away.}
 
@@ -61,6 +61,14 @@ posterior draw, so the spread of the draws shows how uncertain the score is.
 chains, with 1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers
 are not affected. With groups, repeating the same call can occasionally give slightly different scores,
 even with the fixed seed.
+
+\strong{Treatments given within clinics.} If you want to know whether a clinic characteristic changes a treatment
+effect, let the effect vary between clinics:
+\code{y ~ bart(treatment + clinic_size + age) + (1 + treatment | clinic)}. With \code{(1 | clinic)}, ordinary differences
+between clinics can look like an interaction. Heisig and Schaeffer (2019) explain this for mixed models.
+\code{stan4bart} then warns that \code{treatment} is in both parts of the model and that some results may be
+uninterpretable. The two parts share the treatment effect, so a real interaction with a clinic characteristic can
+get a lower score.
 
 \strong{Score.} For each draw, the signed SHAP interaction values of a pair are added over the trees.
 The score is the absolute value of that sum, averaged over the observations. Effects that cancel
@@ -110,6 +118,9 @@ quantile(scores[["x4 : x3"]], c(0.025, 0.975))
 \references{
 Chipman HA, George EI, McCulloch RE (2010). BART: Bayesian additive regression trees.
 \emph{The Annals of Applied Statistics}, 4(1), 266-298. \doi{10.1214/09-AOAS285}
+
+Heisig JP, Schaeffer M (2019). Why you should always include a random slope for the lower-level variable involved in
+a cross-level interaction. \emph{European Sociological Review}, 35(2), 258-279. \doi{10.1093/esr/jcy053}
 
 Lundberg SM, et al. (2020). From local explanations to global understanding with explainable AI
 for trees. \emph{Nature Machine Intelligence}, 2, 56-67. \doi{10.1038/s42256-019-0138-9}

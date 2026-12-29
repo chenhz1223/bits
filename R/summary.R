@@ -28,7 +28,8 @@
 #' and 86% of the datasets with 4, 10 and 20 predictors, although only 50%, 20% and 19% of the pairs did. So
 #' look at the size of the score and not only at the rank. We also tried to correct the ranking by comparing
 #' the scores with those from shuffled data. This caused many false alarms or missed most real interactions
-#' with 10 or 20 predictors, so `bits` does not do it.
+#' with 10 or 20 predictors, so `bits` does not do it. If such a predictor is in the pair with the highest average or
+#' the most first places, a note under the table says so, except with `categories = "separate"`.
 #'
 #' A pair with a score of 0 in a draw does not count as first or in the top there. The column `first`
 #' can therefore add up to less than 1. Pairs that tie for a place all get it, so the column can also add up to
@@ -47,11 +48,22 @@
 #' `first_se` than stable ones in only 74.5% of comparisons, just below the 75% we had asked for beforehand.
 #' A small value does not prove that the ranking is stable.
 #'
-#' **For final results**, we recommend 40 chains, `fit_interaction(..., chains = 40)`. In two simulations, we
-#' fitted 100 datasets with 200 rows and 10 predictors twice, with different seeds. The shares changed by at
-#' most 0.10 in 76% and 65% of the datasets with the default settings, and in 98% and 99% with 40 chains, which
-#' took 8 to 11 times as long. This makes the ranking more repeatable. It did not clearly find the real pair
-#' more often.
+#' **How long to run the sampler.** Start with the default 4 chains. If [diagnose_interactions()] shows that the chains
+#' disagree, run longer chains, with more `warmup` and more `draws`. If the chains agree but `first_se` is still too
+#' large for your question, add more `chains`. We fitted 100 simulated datasets with 200 rows and 10 predictors twice
+#' with each setting, using different seeds. A ranking counted as repeatable if no share for ranking first changed by
+#' more than 0.10. As many draws were thrown away as were kept:
+#'
+#' | Chains x kept draws | Repeatable ranking | Same highest pair | Real pair highest | Median R-hat | Seconds |
+#' |---|---|---|---|---|---|
+#' | 4 x 1,000 (default) | 76 of 100 | 75 of 100 | 43 of 80 | 1.10 | 1.3 |
+#' | 4 x 2,500 | 88 of 100 | 82 of 100 | 45 of 80 | 1.04 | 3.4 |
+#' | 4 x 10,000 | 94 of 100 | 96 of 100 | 45 of 80 | 1.01 | 13.7 |
+#' | 40 x 1,000 | 98 of 100 | 91 of 100 | 45 of 80 | 1.14 | 12.7 |
+#'
+#' For about the same time, long chains and many chains did similarly well, but only long chains lowered R-hat (an
+#' older form, for the highest pair). Neither clearly found the real pair more often. The order "longer first, then
+#' more" is our judgment. We did not test it as a procedure.
 #'
 #' The intervals describe the spread of the draws. In our simulations they often missed the true score,
 #' so do not read them as reliable 95% intervals.
@@ -89,10 +101,24 @@ summary.bits_fit <- function(object, level = 0.95, top = 3, ...) {
   rownames(result) <- NULL
   # about the whole fit, for the notes under the printed table
   winners <- rowSums(place == 1)
+  highest <- c(result$pair[1], result$pair[which.max(result$first)])
+  many <- many_categories(object$predictors, unique(highest), colnames(scores))
   attr(result, "ranking") <- list(no_first = mean(winners == 0), tied_first = mean(winners > 1),
-                                  highest_mean = result$pair[1], highest_first = result$pair[which.max(result$first)])
+                                  highest_mean = highest[1], highest_first = highest[2], many_categories = many)
   class(result) <- c("bits_summary", "data.frame")
   result
+}
+
+# For each of the given pairs, the predictors with more than two categories and their numbers of categories. `all_pairs`
+# has the names of all pairs, in the order of the scores
+many_categories <- function(predictors, pairs, all_pairs) {
+  numbers <- pair_table(names(predictors))
+  counts <- lengths(lapply(predictors, `[[`, "categories"))
+  found <- lapply(match(pairs, all_pairs), function(k) {
+    in_pair <- counts[c(numbers$first[k], numbers$second[k])]
+    in_pair[in_pair > 2]
+  })
+  stats::setNames(found, pairs)
 }
 
 # The place of each pair in each draw, 1 for the highest score. `scores` is draws x pairs, and so is the result. Pairs
@@ -128,7 +154,15 @@ ranking_notes <- function(ranking) {
     if (about$highest_mean != about$highest_first) {
       paste0("`", about$highest_mean, "` has the highest average score, but `", about$highest_first,
              "` ranks first in more draws.")
-    })
+    },
+    unlist(lapply(names(about$many_categories), function(pair) {
+      counts <- about$many_categories[[pair]]
+      if (length(counts) == 0) return(NULL)
+      place <- if (pair == about$highest_first) "ranks first" else "has the highest average score"
+      paste0("`", pair, "` ", place, ", but ",
+             paste0("`", names(counts), "` has ", counts, " categories", collapse = " and "),
+             ". Such pairs tend to rank too high, even without an interaction. See ?summary.bits_fit.")
+    })))
 }
 
 # For each pair, the standard error of the share of draws in which it ranks first, from the spread between chains.

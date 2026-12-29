@@ -51,7 +51,8 @@ without any interaction, with 200 rows. The highest pair included a predictor wi
 and 86\% of the datasets with 4, 10 and 20 predictors, although only 50\%, 20\% and 19\% of the pairs did. So
 look at the size of the score and not only at the rank. We also tried to correct the ranking by comparing
 the scores with those from shuffled data. This caused many false alarms or missed most real interactions
-with 10 or 20 predictors, so \code{bits} does not do it.
+with 10 or 20 predictors, so \code{bits} does not do it. If such a predictor is in the pair with the highest average or
+the most first places, a note under the table says so, except with \code{categories = "separate"}.
 
 A pair with a score of 0 in a draw does not count as first or in the top there. The column \code{first}
 can therefore add up to less than 1. Pairs that tie for a place all get it, so the column can also add up to
@@ -70,11 +71,22 @@ a rough guide, above all with few chains: with 4 chains, datasets with an unstab
 \code{first_se} than stable ones in only 74.5\% of comparisons, just below the 75\% we had asked for beforehand.
 A small value does not prove that the ranking is stable.
 
-\strong{For final results}, we recommend 40 chains, \code{fit_interaction(..., chains = 40)}. In two simulations, we
-fitted 100 datasets with 200 rows and 10 predictors twice, with different seeds. The shares changed by at
-most 0.10 in 76\% and 65\% of the datasets with the default settings, and in 98\% and 99\% with 40 chains, which
-took 8 to 11 times as long. This makes the ranking more repeatable. It did not clearly find the real pair
-more often.
+\strong{How long to run the sampler.} Start with the default 4 chains. If \code{\link[=diagnose_interactions]{diagnose_interactions()}} shows that the chains
+disagree, run longer chains, with more \code{warmup} and more \code{draws}. If the chains agree but \code{first_se} is still too
+large for your question, add more \code{chains}. We fitted 100 simulated datasets with 200 rows and 10 predictors twice
+with each setting, using different seeds. A ranking counted as repeatable if no share for ranking first changed by
+more than 0.10. As many draws were thrown away as were kept:\tabular{llllll}{
+   Chains x kept draws \tab Repeatable ranking \tab Same highest pair \tab Real pair highest \tab Median R-hat \tab Seconds \cr
+   4 x 1,000 (default) \tab 76 of 100 \tab 75 of 100 \tab 43 of 80 \tab 1.10 \tab 1.3 \cr
+   4 x 2,500 \tab 88 of 100 \tab 82 of 100 \tab 45 of 80 \tab 1.04 \tab 3.4 \cr
+   4 x 10,000 \tab 94 of 100 \tab 96 of 100 \tab 45 of 80 \tab 1.01 \tab 13.7 \cr
+   40 x 1,000 \tab 98 of 100 \tab 91 of 100 \tab 45 of 80 \tab 1.14 \tab 12.7 \cr
+}
+
+
+For about the same time, long chains and many chains did similarly well, but only long chains lowered R-hat (an
+older form, for the highest pair). Neither clearly found the real pair more often. The order "longer first, then
+more" is our judgment. We did not test it as a procedure.
 
 The intervals describe the spread of the draws. In our simulations they often missed the true score,
 so do not read them as reliable 95\% intervals.

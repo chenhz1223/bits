@@ -3,6 +3,7 @@
 # four draws of three pairs. In the last draw no tree holds an interaction, so every score is 0
 hand_made <- list(scores = data.frame(`b : a` = c(1, 2, 1, 0), `c : a` = c(4, 1, 5, 0), `c : b` = c(3, 0, 6, 0),
                                       check.names = FALSE))
+hand_made$predictors <- list(a = list(columns = 1), b = list(columns = 2), c = list(columns = 3))
 class(hand_made) <- "bits_fit"
 
 test_that("averages, order and ranking shares are right", {
@@ -106,6 +107,24 @@ test_that("the highest average and the most first places are told apart", {
   expect_equal(s$pair[1], "A")
   expect_equal(s$first, c(1, 2) / 3)
   expect_output(print(s), "`A` has the highest average score, but `B` ranks first in more draws.", fixed = TRUE)
+})
+
+test_that("a highest pair with many categories gets a note", {
+  fit <- hand_made
+  predictor <- function(...) list(columns = 1, categories = if (...length()) c(...))
+  fit$predictors <- list(a = predictor(), b = predictor("no", "yes"), c = predictor("x", "y", "z"))
+  # one winner in every draw: without categories, with two and with three
+  only <- function(pair) { fit$scores[] <- 0; fit$scores[[pair]] <- 1; ranking_notes(summary(fit)) }
+  expect_length(only("b : a"), 0)
+  expect_match(only("c : a"), "`c : a` ranks first, but `c` has 3 categories. Such pairs", fixed = TRUE)
+  # both predictors
+  fit$predictors$a <- predictor("1", "2", "3", "4")
+  expect_match(only("c : a"), "but `c` has 3 categories and `a` has 4 categories.", fixed = TRUE)
+  # the highest average and the most first places are two pairs, and each gets its own line
+  fit$scores <- data.frame(`b : a` = c(1, 1, 1), `c : a` = c(9, 0, 0), `c : b` = 0, check.names = FALSE)
+  notes <- ranking_notes(summary(fit))
+  expect_match(notes, "`c : a` has the highest average score, but `c` has 3", fixed = TRUE, all = FALSE)
+  expect_match(notes, "`b : a` ranks first, but `a` has 4", fixed = TRUE, all = FALSE)
 })
 
 test_that("a fit saved with version 0.3.0 gives the same table", {

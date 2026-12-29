@@ -74,7 +74,7 @@ plot_strength <- function(ranking, pairs, level) {
     ggplot2::geom_linerange(ggplot2::aes(xmin = .data$lower, xmax = .data$upper), colour = "#2370cd", linewidth = 0.8) +
     ggplot2::geom_point(colour = "#2370cd", size = 2.8) +
     ggplot2::scale_x_continuous(limits = c(0, NA), expand = ggplot2::expansion(mult = c(0.01, 0.05))) +
-    ggplot2::labs(x = paste0("Interaction score (average and ", 100 * level, "% interval)"), y = NULL) +
+    ggplot2::labs(x = paste0("Interaction score (average and ", 100 * level, "% posterior score interval)"), y = NULL) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank())
 }
@@ -150,7 +150,7 @@ plot_shape <- function(fit, pair, level) {
                             position = spread) +
     ggplot2::geom_point(size = 2, position = spread) +
     colors +
-    ggplot2::labs(x = pair[1], y = paste0("Interaction value (average and ", 100 * level, "% interval)")) +
+    ggplot2::labs(x = pair[1], y = paste0("Interaction value (average and ", 100 * level, "% posterior interval)")) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 }

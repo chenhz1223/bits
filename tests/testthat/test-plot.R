@@ -18,7 +18,7 @@ test_that("the strength plot draws the numbers of the ranking table, strongest a
   expect_equal(lines$xmin, s$lower)
   expect_equal(lines$xmax, s$upper)
   expect_equal(rev(levels(p$data$pair)), s$pair)
-  expect_match(ggplot2::get_labs(p)$x, "50% interval", fixed = TRUE)
+  expect_match(ggplot2::get_labs(p)$x, "50% posterior score interval", fixed = TRUE)
 })
 
 test_that("`pairs` limits the strength plot to the highest pairs", {

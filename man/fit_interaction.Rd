@@ -30,8 +30,8 @@ The defaults are the usual BART values from Chipman et al. (2010).}
 
 \item{n_trees}{Number of trees in each posterior draw.}
 
-\item{chains}{Number of separate runs of the sampler. Each one starts from the beginning. For final
-results we recommend 40, which gives a more repeatable ranking: see \code{\link[=summary.bits_fit]{summary.bits_fit()}}.}
+\item{chains}{Number of separate runs of the sampler. Each one starts from the beginning. Start with the
+default. \code{\link[=summary.bits_fit]{summary.bits_fit()}} explains when to use longer chains and when to use more.}
 
 \item{warmup}{Number of draws at the start of each chain that are thrown away.}
 

@@ -8,6 +8,10 @@
 * `fit_interaction()` reports divergent transitions, a sign of sampling problems in models with a term outside `bart()`. `stan4bart` records them but gives no warning.
 * Wrong settings now stop with a clear message before the model is fitted: `power`, `base` and `n_trees`, a formula without an outcome, `data` that is not a data frame, and an outcome with only one value. Before, `n_trees = 1.5` was accepted without a message, and so were two values for `power` in models with groups.
 * Models with a term outside `bart()` can now use a function that you defined inside another function, such as `y ~ my_function(x1) + bart(x2 + x3)`. The scores have not changed.
+* If a predictor with more than two categories is in the highest pair, a note under the ranking now warns that such pairs tend to rank too high.
+* The help pages no longer recommend 40 chains for final results. They explain when longer chains help and when more chains help, with the results of our simulation. The defaults have not changed.
+* The help page of `calc.interaction()` explains when to use `(1 + treatment | clinic)`.
+* Plots call their intervals posterior intervals, because in our simulations they often missed the true score.
 
 # bits 0.3.0
 

@@ -126,8 +126,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   `base / (1 + d)^power`, so a larger `power` or a smaller `base` gives smaller trees.
 #'   The defaults are the usual BART values from Chipman et al. (2010).
 #' @param n_trees Number of trees in each posterior draw.
-#' @param chains Number of separate runs of the sampler. Each one starts from the beginning. For final
-#'   results we recommend 40, which gives a more repeatable ranking: see [summary.bits_fit()].
+#' @param chains Number of separate runs of the sampler. Each one starts from the beginning. Start with the
+#'   default. [summary.bits_fit()] explains when to use longer chains and when to use more.
 #' @param warmup Number of draws at the start of each chain that are thrown away.
 #' @param draws Number of draws kept from each chain, after the warm-up. More draws take more time and memory.
 #' @param cores Number of processor cores to use. More cores than `chains` do not help. Using 1 core
@@ -143,6 +143,14 @@ outcome_scale <- function(bart_model, n_chains) {
 #' chains, with 1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers
 #' are not affected. With groups, repeating the same call can occasionally give slightly different scores,
 #' even with the fixed seed.
+#'
+#' **Treatments given within clinics.** If you want to know whether a clinic characteristic changes a treatment
+#' effect, let the effect vary between clinics:
+#' `y ~ bart(treatment + clinic_size + age) + (1 + treatment | clinic)`. With `(1 | clinic)`, ordinary differences
+#' between clinics can look like an interaction. Heisig and Schaeffer (2019) explain this for mixed models.
+#' `stan4bart` then warns that `treatment` is in both parts of the model and that some results may be
+#' uninterpretable. The two parts share the treatment effect, so a real interaction with a clinic characteristic can
+#' get a lower score.
 #'
 #' **Score.** For each draw, the signed SHAP interaction values of a pair are added over the trees.
 #' The score is the absolute value of that sum, averaged over the observations. Effects that cancel
@@ -176,6 +184,9 @@ outcome_scale <- function(bart_model, n_chains) {
 #' @references
 #' Chipman HA, George EI, McCulloch RE (2010). BART: Bayesian additive regression trees.
 #' *The Annals of Applied Statistics*, 4(1), 266-298. \doi{10.1214/09-AOAS285}
+#'
+#' Heisig JP, Schaeffer M (2019). Why you should always include a random slope for the lower-level variable involved in
+#' a cross-level interaction. *European Sociological Review*, 35(2), 258-279. \doi{10.1093/esr/jcy053}
 #'
 #' Lundberg SM, et al. (2020). From local explanations to global understanding with explainable AI
 #' for trees. *Nature Machine Intelligence*, 2, 56-67. \doi{10.1038/s42256-019-0138-9}
