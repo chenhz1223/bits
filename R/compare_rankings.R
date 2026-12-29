@@ -30,7 +30,13 @@
 #'
 #' **Not every difference in the data is noticed.** A fit does not keep the values of the outcome, of the groups, or of
 #' predictors outside `bart()`. If only those differ, there is no note, unless both fits have the same seed.
-#' With `keep_trees = FALSE`, a fit does not keep the values of the scored predictors either.
+#' With `keep_trees = FALSE`, a fit does not keep the values of the scored predictors either, and a note says that they
+#' could not be compared.
+#'
+#' **Use another seed to see whether a ranking repeats.** With the same seed, the same model and data should give the
+#' same scores, and a note reminds you of that. If the average scores or the shares differ anyway, the note says to
+#' check the data and the package versions, or it names another number of `cores`. A repeated fit of a model with groups
+#' can also differ slightly.
 #'
 #' @return A data frame with one row per pair. The order of the rows follows the average of `mean1` and `mean2`. Its
 #' columns are:
@@ -85,14 +91,17 @@ compare_rankings <- function(fit1, fit2, top = 3) {
   rownames(result) <- NULL
   in_top1 <- result$rank1 %in% seq_len(top)
   in_top2 <- result$rank2 %in% seq_len(top)
+  same_seed <- identical(fit1$settings$seed + 0, fit2$settings$seed + 0)
+  # equal averages are not enough: a pair can still rank first in more draws in one of the fits
+  same_summaries <- isTRUE(all.equal(mean1, mean2)) && isTRUE(all.equal(first1, first2))
   attr(result, "about") <- list(pairs = nrow(result), top = top, in_top = c(sum(in_top1), sum(in_top2)),
                                 in_both = sum(in_top1 & in_top2),
                                 leaders1 = result$pair[leaders(result$mean1)],
                                 leaders2 = result$pair[leaders(result$mean2)],
                                 largest = max(abs(result$change)), changed = result$pair[leaders(abs(result$change))],
-                                differences = fit_differences(fit1, fit2),
-                                same_seed = identical(fit1$settings$seed + 0, fit2$settings$seed + 0),
-                                same_scores = isTRUE(all.equal(mean1, mean2)))
+                                differences = fit_differences(fit1, fit2, cores = same_seed && !same_summaries),
+                                same_seed = same_seed, same_summaries = same_summaries,
+                                values_known = !is.null(fit1$X) && !is.null(fit2$X))
   class(result) <- c("bits_rankings", "data.frame")
   result
 }
@@ -105,8 +114,9 @@ mean_place <- function(means) {
 }
 
 # What differs between two fits with the same scored predictors, apart from the seed. Empty if nothing does. A fit from
-# version 0.3 does not know its type of outcome
-fit_differences <- function(fit1, fit2) {
+# version 0.3 does not know its type of outcome. `cores` can change the random numbers, just as another seed does. So it
+# is only of interest if the seed is the same and the results are not
+fit_differences <- function(fit1, fit2, cores = FALSE) {
   both <- function(name, value1, value2) {
     if (is.null(value1) || is.null(value2) || is.na(value1) || is.na(value2) || value1 == value2) return(NULL)
     paste0(name, " (", format(value1), " and ", format(value2), ")")
@@ -118,7 +128,7 @@ fit_differences <- function(fit1, fit2) {
     unlist(lapply(c("power", "base", "n_trees"), setting)),
     rows,
     if (is.null(rows) && !same_predictors(fit1, fit2)) "the values of the predictors",
-    unlist(lapply(c("chains", "warmup", "draws"), setting)))
+    unlist(lapply(c("chains", "warmup", "draws", if (cores) "cores"), setting)))
 }
 
 # Do two fits have the same predictor values in the same rows? The columns can be in another order. Without the values,
@@ -175,11 +185,16 @@ print.bits_rankings <- function(x, n = 5, ...) {
   if (length(about$differences) > 0) {
     cat("The fits differ in ", paste(about$differences, collapse = ", "), ". This can change the ranking too.\n",
         sep = "")
-  } else if (about$same_seed && !about$same_scores) {
-    cat("Both fits have the same seed, but their scores differ. Something else may not be the same, such as\n",
-        "the data, `cores` or the package versions.\n", sep = "")
-  } else if (about$same_seed) {
-    cat("Both fits have the same seed and settings, so this does not show whether the ranking repeats.\n")
+  } else if (about$same_seed && !about$same_summaries) {
+    cat("Both fits used the same seed, but their average scores or first-place shares differ. Check the data and\n",
+        "the package versions.\n", sep = "")
+  }
+  if (about$same_seed) {
+    cat("With the same seed, this does not show whether the ranking repeats. Fit the same model to the same data\n",
+        "with another seed.\n", sep = "")
+  }
+  if (!about$values_known) {
+    cat("The predictor values could not be compared, because a fit with `keep_trees = FALSE` does not keep them.\n")
   }
   cat("A repeatable ranking can still favor a pair that does not interact.\n")
   invisible(x)

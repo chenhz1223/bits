@@ -31,8 +31,10 @@ test_that("a fit without trees gives the same results as a full one, also after 
       expect_identical(diagnose_interactions(small), diagnose_interactions(full))
     }
     for (type in c("strength", "heatmap")) expect_equal(plot(small, type = type)$data, plot(full, type = type)$data)
-    # nothing to compare the predictor values with, so there is no note about them
-    expect_identical(compare_rankings(small, full), compare_rankings(full, full))
+    # there is nothing to compare the predictor values with, and a note says so
+    expect_equal(compare_rankings(small, full), compare_rankings(full, full), ignore_attr = TRUE)
+    expect_length(fit_differences(small, full), 0)
+    expect_output(print(compare_rankings(small, full)), "The predictor values could not be compared", fixed = TRUE)
     expect_error(plot(small, type = "shape"), "The shape plot needs the trees.*`keep_trees = TRUE`")
     expect_error(tree_summary(small), "tree_summary() needs the trees", fixed = TRUE)
   }

@@ -13,6 +13,12 @@ install.packages("remotes")
 remotes::install_github("chenhz1223/bits")
 ```
 
+Some functions below, such as `compare_rankings()`, are new in version 0.4, which is not released yet. To try them:
+
+```r
+remotes::install_github("chenhz1223/bits", ref = "v0.4.0-dev")
+```
+
 `bits` contains C++ code, so installing it from GitHub needs a C++ compiler. On a Mac, run `xcode-select --install` in Terminal. On Windows, install [Rtools](https://cran.r-project.org/bin/windows/Rtools/). You don't need Python.
 
 ## Example
@@ -53,15 +59,6 @@ The real pair stands out. Its true score in this dataset is 0.349. Your numbers 
 
 Without groups, leave out the group term: `y ~ age + dose + weight + marker`.
 
-To see whether the chains agree, install the optional package `posterior` once:
-
-``` r
-install.packages("posterior")
-diagnose_interactions(fit)
-```
-
-Start with the default 4 chains. If they disagree, use longer chains. `?summary.bits_fit` explains when to use more chains instead.
-
 `plot(fit)` shows the same scores:
 
 <img src="man/figures/README-strength.png" width="600" alt="Average score and 95% posterior score interval of each pair. The pair marker and dose is far above the others.">
@@ -71,6 +68,51 @@ Start with the default 4 chains. If they disagree, use longer chains. `?summary.
 <img src="man/figures/README-shape.png" width="600" alt="Interaction value against dose, colored by marker. It rises with dose for high marker values and falls for low ones.">
 
 `plot(fit, type = "heatmap")` shows all pairs at once, and `tree_summary(fit)` shows what the trees look like. If you only need the scores, `calc.interaction()` returns them as a data frame with one row per posterior draw.
+
+## Does the ranking hold up?
+
+A ranking can change if you fit the model again. This example fits the same model twice with different seeds. Here, `x3` and `x4` interact. `diagnose_interactions()` needs the optional package `posterior`.
+
+```r
+# install.packages("posterior")
+library(bits)
+
+set.seed(1)
+d <- data.frame(x1 = rnorm(200), x2 = rnorm(200), x3 = rnorm(200), x4 = rnorm(200))
+d$y <- d$x1 + d$x2 + d$x3 * d$x4 + rnorm(200, sd = 0.3)
+
+fit1 <- fit_interaction(y ~ x1 + x2 + x3 + x4, d, seed = 1, keep_trees = FALSE)
+fit2 <- fit_interaction(y ~ x1 + x2 + x3 + x4, d, seed = 501, keep_trees = FALSE)
+
+diagnose_interactions(fit1)
+compare_pairs(fit1, c("x3", "x4"), c("x1", "x2"))
+compare_rankings(fit1, fit2)
+```
+
+1. **Do the chains agree?** `diagnose_interactions()` compares the chains within one fit. For `x4 : x3`, the average score is between 0.37 and 0.38 in every chain, and the pair ranks first in every draw. But `rhat` is 1.14 and `ess_bulk` is only 19, which means that the chains move slowly. So the leader is clear, while the last digits of its score are not. With chains 5 times as long, `rhat` was still 1.06. If your chains disagree about the ranking, use longer chains. `?summary.bits_fit` explains when to use more chains instead.
+2. **Is one pair clearly ahead of another?** `compare_pairs()` takes the difference within each draw. Choose the two pairs before you look at the scores. Here `x4 : x3` scores higher than `x2 : x1` in every draw, by 0.36 on average.
+3. **Does another seed give the same ranking?** `compare_rankings()` shows the leader and the first-place shares of both fits:
+
+```
+Highest average score      x4 : x3 in both fits
+Largest change in `first`  0.000
+In the top 3 of both       2 pairs (3 in fit 1, 3 in fit 2)
+
+    pair rank1 rank2 mean1 mean2 first1 first2 change
+ x4 : x3     1     1 0.378 0.379  1.000  1.000  0.000
+ x2 : x1     2     2 0.019 0.018  0.000  0.000  0.000
+ x4 : x1     4     4 0.010 0.009  0.000  0.000  0.000
+ x4 : x2     3     5 0.011 0.008  0.000  0.000  0.000
+ x3 : x1     6     3 0.009 0.011  0.000  0.000  0.000
+(1 more pair)
+
+The predictor values could not be compared, because a fit with `keep_trees = FALSE` does not keep them.
+A repeatable ranking can still favor a pair that does not interact.
+```
+
+The leader is the same. The order of the weak pairs below it changes, so do not read much into it. This is an easy example with a strong interaction. A ranking that repeats does not show that a pair really interacts.
+
+`keep_trees = FALSE` makes the fits much smaller in memory and when you save them. Fitting still needs the trees, so it does not take less memory. `plot(fit, type = "shape")` and `tree_summary()` need a fit with trees.
 
 ## How the score works
 

@@ -60,7 +60,13 @@ predictors differ, the function stops, because the pairs would then compete with
 
 \strong{Not every difference in the data is noticed.} A fit does not keep the values of the outcome, of the groups, or of
 predictors outside \code{bart()}. If only those differ, there is no note, unless both fits have the same seed.
-With \code{keep_trees = FALSE}, a fit does not keep the values of the scored predictors either.
+With \code{keep_trees = FALSE}, a fit does not keep the values of the scored predictors either, and a note says that they
+could not be compared.
+
+\strong{Use another seed to see whether a ranking repeats.} With the same seed, the same model and data should give the
+same scores, and a note reminds you of that. If the average scores or the shares differ anyway, the note says to
+check the data and the package versions, or it names another number of \code{cores}. A repeated fit of a model with groups
+can also differ slightly.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}

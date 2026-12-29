@@ -79,11 +79,12 @@ test_that("a fit without positive scores has no leader", {
 
 test_that("a note says what differs between the fits", {
   fit <- by_hand(c(2, 2), c(1, 1), c(0, 1))
-  expect_match(printed(fit, fit), "same seed and settings", fixed = TRUE)
+  expect_match(printed(fit, fit), "With the same seed, this does not show whether the ranking repeats", fixed = TRUE)
+  expect_no_match(printed(fit, fit), "differ|could not")
   changed <- function(change) {
     other <- change(fit)
     expect_equal(as.data.frame(compare_rankings(fit, other))$change, c(0, 0, 0))
-    expect_no_match(printed(fit, other), "same seed")
+    expect_no_match(printed(fit, other), "used the same seed")
     regmatches(shown <- printed(fit, other), regexpr("The fits differ in .*? too", shown, perl = TRUE))
   }
   note <- function(what) paste0("The fits differ in ", what, ". This can change the ranking too")
@@ -96,11 +97,37 @@ test_that("a note says what differs between the fits", {
   expect_equal(changed(function(f) { f$X[2, "b"] <- 9L; f }), note("the values of the predictors"))
   # the same seed and settings, but not the same scores: for example another outcome, which a fit does not keep
   other <- by_hand(c(2, 2), c(1, 1), c(3, 1))
-  expect_match(printed(fit, other), "but their scores differ. Something else may not be the same", fixed = TRUE)
-  expect_no_match(printed(fit, other), "whether the ranking repeats")
+  expect_match(printed(fit, other), "Both fits used the same seed, but their average scores", fixed = TRUE)
   # what a fit from version 0.3 does not know is not a difference
   fit$info$outcome_type <- NA
   expect_length(fit_differences(fit, by_hand(c(2, 2), c(1, 1), c(0, 1))), 0)
+})
+
+test_that("with the same seed, equal averages do not hide other first-place shares", {
+  fit1 <- by_hand(c(4, 0), c(1, 1), c(0, 0))
+  fit2 <- by_hand(c(2, 2), c(1, 1), c(0, 0))
+  r <- compare_rankings(fit1, fit2)
+  expect_equal(r$mean1, c(2, 1, 0))
+  expect_equal(r$mean2, r$mean1)
+  expect_equal(r$first1, c(0.5, 0.5, 0))
+  expect_equal(r$first2, c(1, 0, 0))
+  shown <- printed(fit1, fit2)
+  expect_match(shown, "b : a in both fits", fixed = TRUE)
+  expect_match(shown, "0.500 (b : a, c : a)", fixed = TRUE)
+  expect_match(shown, "same seed, but their average scores or first-place shares differ. Check the data", fixed = TRUE)
+})
+
+test_that("another number of cores is named only if it can explain a difference", {
+  fit1 <- by_hand(c(4, 0), c(1, 1), c(0, 0))
+  fit1$settings$cores <- 1
+  other <- function(scores, seed) {
+    fit <- by_hand(scores, c(1, 1), c(0, 0), seed = seed)
+    fit$settings$cores <- 2
+    fit
+  }
+  expect_match(printed(fit1, other(c(2, 2), seed = 1)), "The fits differ in `cores` (1 and 2).", fixed = TRUE)
+  expect_no_match(printed(fit1, other(c(4, 0), seed = 1)), "cores")  # the same results
+  expect_no_match(printed(fit1, other(c(2, 2), seed = 2)), "cores")  # the seed already changes the random numbers
 })
 
 test_that("other predictors and wrong arguments stop with a clear message", {
@@ -148,5 +175,5 @@ test_that("it agrees with summary() on real fits, also from version 0.3.0", {
   # the predictors are in another order, but their values are the same
   expect_equal(attr(r, "about")$differences, "the formula")
   old <- readRDS(test_path("fixtures", "fit_v0.3.0.rds"))$fit
-  expect_output(print(compare_rankings(old, old)), "same seed and settings", fixed = TRUE)
+  expect_output(print(compare_rankings(old, old)), "With the same seed", fixed = TRUE)
 })
