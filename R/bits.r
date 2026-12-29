@@ -117,6 +117,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   gives slightly different scores than using 2 or more, even with the same seed.
 #' @param seed A whole number that fixes the random numbers. Try a few seeds to see how much the scores
 #'   depend on it.
+#' @param categories How to score a categorical predictor: `"together"` as one variable, or `"separate"` with
+#'   one score for each category.
 #'
 #' @details
 #' **Model.** If the formula has a term outside `bart()`, the model is fitted with
@@ -138,8 +140,9 @@ outcome_scale <- function(bart_model, n_chains) {
 #'
 #' **Limits.**
 #' * Only predictors inside `bart()` are scored. A predictor outside it enters as a straight line.
-#' * A categorical predictor is scored one category at a time, such as `site.B : x1`, so
-#'   categories of the same predictor also appear as pairs.
+#' * BART splits on one category of a categorical predictor at a time. By default, SHAP still treats all of its
+#'   categories as one variable, so there is one score per pair, such as `site : x1`. Before version 0.3, and
+#'   with `categories = "separate"`, each category has its own score, such as `site.B : x1`.
 #' * A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.
 #' * Transformations such as `log(x1)` and products such as `x1 * x2` are not supported for the
 #'   outcome or the scored predictors. Add them to `data` as columns first.
@@ -175,9 +178,11 @@ outcome_scale <- function(bart_model, n_chains) {
 #' @export
 calc.interaction <- function(formula, data, power = 2,
                              base = 0.95, n_trees = 50,
-                             chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42){
+                             chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42,
+                             categories = c("together", "separate")){
   fit_interaction(formula, data, power = power, base = base, n_trees = n_trees,
-                  chains = chains, warmup = warmup, draws = draws, cores = cores, seed = seed)$scores
+                  chains = chains, warmup = warmup, draws = draws, cores = cores, seed = seed,
+                  categories = categories)$scores
 }
 
 # Column names such as `x 2` stop stan4bart, so give them simple names for the fit. `original` has the user's names,
@@ -214,6 +219,9 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
   simplified <- simplify_names(formula, data)
   formula <- simplified$formula
   data <- simplified$data
+  # text becomes a factor, so that dbarts and find_predictors() see the same categories even if some rows are left out
+  text <- vapply(data, is.character, logical(1))
+  data[text] <- lapply(data[text], as.factor)
   formula_tmp <- paste0(as.character(formula)[2], as.character(formula)[1],as.character(formula)[3])
   # stan4bart needs a term outside bart(), such as (1 | group). If there is none, use bart2 instead
   term_labels <- attr(terms(formula, data = data), "term.labels")
@@ -238,15 +246,48 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
                            "))")))
   }
   kept <- keep_model(bart_model)
+  predictors <- find_predictors(kept$X, data)
+  names(predictors) <- restore_names(names(predictors), simplified$original)
   colnames(kept$X) <- restore_names(colnames(kept$X), simplified$original)
-  kept
+  c(kept, list(predictors = predictors))
 }
+
+# Which columns of BART's table belong to which predictor: a list with one element per predictor, holding its column
+# numbers and, for a categorical predictor, its categories. dbarts gives a predictor with more than two categories one
+# column per category, and one with two categories a single column for the second. It leaves out unused categories, and
+# notes in the attribute `drop` how many rows each category has
+find_predictors <- function(X, data) {
+  drop <- attr(X, "drop")
+  found <- list()
+  used <- 0
+  for (name in names(drop)) {
+    if (is.logical(drop[[name]])) {  # numeric
+      n_columns <- sum(!drop[[name]])
+      categories <- NULL
+    } else {
+      categories <- levels(as.factor(data[[name]]))[drop[[name]] > 0]
+      n_columns <- if (length(categories) > 2) length(categories) else length(categories) - 1
+    }
+    if (n_columns > 0) found[[name]] <- list(columns = used + seq_len(n_columns), categories = categories)
+    used <- used + n_columns
+  }
+  if (used != ncol(X)) stop("Could not match the columns of the BART model to the predictors.", call. = FALSE)
+  found
+}
+
+# The same kind of list, with every column as a predictor of its own
+separate_predictors <- function(X) {
+  stats::setNames(lapply(seq_len(ncol(X)), function(k) list(columns = k, categories = NULL)), colnames(X))
+}
+
+# The predictor number of each column of BART's table
+predictor_numbers <- function(predictors) rep(seq_along(predictors), lengths(lapply(predictors, `[[`, "columns")))
 
 # The same scores for a model that is already fitted
 bart_explain <- function(bart_model, dat.orig){
   kept <- keep_model(bart_model)
   X <- as.matrix(dat.orig[, colnames(kept$X), drop = FALSE])
-  score_pairs(kept$trees, X, kept$scale, separator = ":")
+  score_pairs(kept$trees, X, kept$scale, separate_predictors(X), separator = ":")
 }
 
 # What scores and plots need from a fitted model. The trees are copied into a plain table, because a model from
@@ -265,16 +306,16 @@ keep_model <- function(bart_model) {
 }
 
 # Scores every pair in every draw: a data frame with one row per draw and one column per pair.
-# `scale` puts the scores in the outcome's units, with one factor per chain
-score_pairs <- function(trees, X, scale, separator = " : ") {
-  scores <- score_trees(trees, X)
+# `scale` puts the scores in the outcome's units, with one factor per chain. `predictors` comes from find_predictors()
+score_pairs <- function(trees, X, scale, predictors, separator = " : ") {
+  scores <- score_trees(trees, X, predictor_numbers(predictors))
   # rows are draws, and each draw uses the factor of its chain
   scores <- scores * rep(scale, each = nrow(scores) / length(scale))
 
   # one column per pair: x2 : x1, x3 : x1, ..., x3 : x2, ...
-  p <- ncol(X)
+  p <- length(predictors)
   pairs <- which(lower.tri(diag(p)), arr.ind = TRUE)
   result <- lapply(seq_len(nrow(pairs)), function(k) scores[, pairs[k, "row"], pairs[k, "col"]])
-  names(result) <- paste0(colnames(X)[pairs[, "row"]], separator, colnames(X)[pairs[, "col"]])
+  names(result) <- paste0(names(predictors)[pairs[, "row"]], separator, names(predictors)[pairs[, "col"]])
   as.data.frame(result, optional = TRUE)
 }

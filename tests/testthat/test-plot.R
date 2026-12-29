@@ -3,6 +3,7 @@
 hand_made <- list(scores = data.frame(`b : a` = c(1, 2, 1, 0), `c : a` = c(4, 1, 5, 0), `c : b` = c(3, 0, 6, 0),
                                       check.names = FALSE),
                   X = matrix(0, 4, 3, dimnames = list(NULL, c("a", "b", "c"))))
+hand_made$predictors <- separate_predictors(hand_made$X)
 class(hand_made) <- "bits_fit"
 
 test_that("the strength plot draws the numbers of the ranking table, strongest at the top", {

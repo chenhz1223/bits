@@ -4,6 +4,7 @@
 * `calc.interaction()` and `fit_interaction()` have new options for the number of chains, warm-up draws, kept draws and cores, and for the seed. The defaults have not changed.
 * `summary()` of a fit gives a table of all pairs: the average score, its interval, and the share of posterior draws in which the pair ranks first or in the top 3. The column `first_se` gives the standard error of the share of first places, and warns when a new fit could rank the pairs differently.
 * The help pages recommend 40 chains for final results. In two simulations, this made the ranking more repeatable than the default of 4 chains, but it did not clearly find the real pair more often.
+* A categorical predictor is now scored as one variable, such as `site : x1`, instead of one category at a time, such as `site.B : x1`. This changes the columns that `calc.interaction()` returns for such data. Use `categories = "separate"` for the scores of version 0.2.0.
 * `plot()` of a fit draws the highest pairs with their intervals, a heatmap of all pairs, or the shape of one interaction: how its value changes with the two predictors. This needs the `ggplot2` package.
 * Column names that need backticks in a formula, such as `` `x 2` ``, no longer stop with an error.
 

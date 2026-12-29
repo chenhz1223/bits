@@ -34,6 +34,10 @@
 #' and the blue ones fall. Some shape can appear even when nothing interacts, so look at the ranking and the
 #' size of the values first.
 #'
+#' A categorical predictor can be either of the two. As the second one, it has one color per category, up to
+#' 7. As the first one, it has one place on the x-axis per category, and the points are spread out sideways
+#' to keep them apart.
+#'
 #' @return A `ggplot` object, which can be changed with the functions of the `ggplot2` package. Inside a
 #'   loop or a function, use [print()] to draw it.
 #'
@@ -58,7 +62,7 @@ plot.bits_fit <- function(x, type = c("strength", "heatmap", "shape"), pairs = 1
   ranking <- summary(x, level = level)
   switch(type,
          strength = plot_strength(ranking, pairs, level),
-         heatmap = plot_heatmap(ranking, colnames(x$X)),
+         heatmap = plot_heatmap(ranking, names(x$predictors)),
          shape = plot_shape(x, if (is.null(pair)) highest_pair(x) else pair, level))
 }
 
@@ -94,37 +98,60 @@ plot_heatmap <- function(ranking, predictors) {
 
 # the two predictors of the pair with the highest average score
 highest_pair <- function(fit) {
-  place <- which(lower.tri(diag(ncol(fit$X))), arr.ind = TRUE)  # the pairs, in the order of the score columns
-  colnames(fit$X)[rev(place[which.max(colMeans(fit$scores)), ])]
+  # the pairs, in the order of the score columns
+  place <- which(lower.tri(diag(length(fit$predictors))), arr.ind = TRUE)
+  pair <- rev(place[which.max(colMeans(fit$scores)), ])
+  # the second one sets the color, so it should not be the one with many categories
+  if (length(fit$predictors[[pair[2]]]$categories) > length(category_colors)) pair <- rev(pair)
+  names(fit$predictors)[pair]
 }
+
+# the values of one predictor in the rows of the model: numbers, or a factor if it is categorical
+predictor_values <- function(fit, predictor) {
+  part <- fit$predictors[[predictor]]
+  columns <- fit$X[, part$columns, drop = FALSE]
+  if (is.null(part$categories)) return(columns[, 1])
+  # with two categories there is only a column for the second one
+  category <- if (ncol(columns) == 1) 1 + columns[, 1] else max.col(columns, ties.method = "first")
+  factor(part$categories[category], levels = part$categories)
+}
+
+category_colors <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2")
 
 # one point per row: the average signed value of the pair, with its interval over the draws
 plot_shape <- function(fit, pair, level) {
-  columns <- match(pair, colnames(fit$X))
-  if (length(pair) != 2 || anyNA(columns) || columns[1] == columns[2]) {
-    stop("`pair` must name two different predictors of the fit: ", paste(colnames(fit$X), collapse = ", "), ".",
+  numbers <- match(pair, names(fit$predictors))
+  if (length(pair) != 2 || anyNA(numbers) || numbers[1] == numbers[2]) {
+    stop("`pair` must name two different predictors of the fit: ", paste(names(fit$predictors), collapse = ", "), ".",
          call. = FALSE)
   }
-  values <- pair_values(fit$trees, fit$X, columns)
+  first <- predictor_values(fit, numbers[1])
+  second <- predictor_values(fit, numbers[2])
+  if (is.factor(second) && nlevels(second) > length(category_colors)) {
+    stop("`", pair[2], "` has ", nlevels(second), " categories, and colors can show at most ", length(category_colors),
+         ". Put it on the x-axis by naming it first in `pair`.", call. = FALSE)
+  }
+  values <- pair_values(fit$trees, fit$X, numbers, predictor_numbers(fit$predictors))
   # put the values in the outcome's units. Columns are draws, and each draw uses the factor of its chain
   values <- values * rep(fit$scale, each = length(values) / length(fit$scale))
   ends <- apply(values, 1, quantile, probs = c((1 - level) / 2, (1 + level) / 2), names = FALSE)
-  second <- fit$X[, columns[2]]
-  points <- data.frame(x = fit$X[, columns[1]], second = second, value = rowMeans(values),
-                       lower = ends[1, ], upper = ends[2, ])
-  # two values, such as a category that is present or not, are easier to tell apart with two separate colors
-  if (length(unique(second)) <= 2) {
-    points$second <- factor(second)
-    colors <- ggplot2::scale_colour_manual(values = c("#257de0", "#f47230"), name = pair[2])
+  # two numbers, such as 0 and 1, are easier to tell apart with two separate colors
+  if (length(unique(second)) <= 2) second <- factor(second)
+  points <- data.frame(x = first, second = second, value = rowMeans(values), lower = ends[1, ], upper = ends[2, ])
+  if (is.factor(second)) {
+    colors <- ggplot2::scale_colour_manual(values = category_colors, name = pair[2])
   } else {
     # blue below the middle value of the second predictor, orange above it
     colors <- ggplot2::scale_colour_gradient2(low = "#257de0", mid = "grey80", high = "#f47230",
                                               midpoint = stats::median(second), name = pair[2])
   }
+  # rows of the same category would cover each other, so spread them out sideways
+  spread <- if (is.factor(first)) ggplot2::position_jitter(width = 0.25, height = 0, seed = 1) else "identity"
   ggplot2::ggplot(points, ggplot2::aes(x = .data$x, y = .data$value, colour = .data$second)) +
     ggplot2::geom_hline(yintercept = 0, colour = "grey60", linewidth = 0.4) +
-    ggplot2::geom_linerange(ggplot2::aes(ymin = .data$lower, ymax = .data$upper), alpha = 0.25, linewidth = 0.4) +
-    ggplot2::geom_point(size = 2) +
+    ggplot2::geom_linerange(ggplot2::aes(ymin = .data$lower, ymax = .data$upper), alpha = 0.25, linewidth = 0.4,
+                            position = spread) +
+    ggplot2::geom_point(size = 2, position = spread) +
     colors +
     ggplot2::labs(x = pair[1], y = paste0("Interaction value (average and ", 100 * level, "% interval)")) +
     ggplot2::theme_minimal(base_size = 12) +

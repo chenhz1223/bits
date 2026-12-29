@@ -34,10 +34,10 @@ test_that("calc.interaction() has the same options and defaults, and passes them
     passed <<- list(...)
     list(scores = "scores")
   })
-  expect_equal(calc.interaction(plain, "data", 1, 0.5, 20, chains = 3, warmup = 70, draws = 50, cores = 2, seed = 7),
-               "scores")
+  expect_equal(calc.interaction(plain, "data", 1, 0.5, 20, chains = 3, warmup = 70, draws = 50, cores = 2, seed = 7,
+                                categories = "separate"), "scores")
   expect_equal(passed, list(plain, "data", power = 1, base = 0.5, n_trees = 20, chains = 3, warmup = 70, draws = 50,
-                            cores = 2, seed = 7))
+                            cores = 2, seed = 7, categories = "separate"))
 })
 
 test_that("the result has the chains and draws that were asked for, also with one chain", {

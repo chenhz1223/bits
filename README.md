@@ -74,7 +74,7 @@ See `?calc.interaction` for the details.
 - **A linear model can do better.** A linear mixed model with all product terms ranked the real pair first as often or more often in most settings, but it was given the exact shape of the interaction. `bits` did better when effects were curved or the interaction was a step.
 - **Scores can change a little between runs.** With groups, repeating the same call can occasionally give slightly different scores, even with the fixed seed.
 - **Only predictors inside `bart()` are scored.** A predictor outside it enters as a straight line.
-- **Categorical predictors are scored one category at a time,** not as a whole.
+- **Categorical predictors are scored as one variable.** Use `categories = "separate"` for one score per category.
 - **Yes/no outcomes must be coded 0 and 1.** Their scores are on the probit scale.
 - **Transformations** such as `log(dose)` must be added to the data as columns before they can be scored.
 - **It has mostly been run on macOS.** The tests also passed on Linux and Windows, but the simulations above were run only on a Mac.

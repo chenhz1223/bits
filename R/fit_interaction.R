@@ -15,9 +15,10 @@
 #' * `scores`: the scores, exactly as [calc.interaction()] returns them.
 #' * `trees`: a data frame with one row per tree node, for all posterior draws.
 #' * `X`: the predictor table the trees were fitted on. `var` in `trees` is a column number of `X`.
+#' * `predictors`: for each scored predictor, its columns in `X` and, if it is categorical, its categories.
 #' * `scale`: for each chain, the number that turns a value from the trees into the units of the outcome.
 #' * `formula`: the model formula, as text.
-#' * `settings`: the settings used, from `power` to `seed`.
+#' * `settings`: the settings used, from `power` to `categories`.
 #'
 #' @seealso [summary.bits_fit()] for the ranking table and [plot.bits_fit()] for plots.
 #'
@@ -35,19 +36,23 @@
 #' summary(fit)
 #' @export
 fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
-                            chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42) {
+                            chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42,
+                            categories = c("together", "separate")) {
+  categories <- match.arg(categories)
   check_whole_number(chains, "chains")
   check_whole_number(warmup, "warmup")
   check_whole_number(draws, "draws")
   check_whole_number(cores, "cores")
   check_whole_number(seed, "seed", smallest = 0)
   kept <- fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed)
-  structure(list(scores = score_pairs(kept$trees, kept$X, kept$scale),
-                 trees = kept$trees, X = kept$X, scale = kept$scale,
+  predictors <- if (categories == "together") kept$predictors else separate_predictors(kept$X)
+  if (length(predictors) < 2) stop("Interactions need at least 2 predictors inside bart().", call. = FALSE)
+  structure(list(scores = score_pairs(kept$trees, kept$X, kept$scale, predictors),
+                 trees = kept$trees, X = kept$X, predictors = predictors, scale = kept$scale,
                  # as text, because a formula also carries the variables around it, which would be saved with the fit
                  formula = paste(trimws(deparse(formula)), collapse = " "),
                  settings = list(power = power, base = base, n_trees = n_trees, chains = chains, warmup = warmup,
-                                 draws = draws, cores = cores, seed = seed)),
+                                 draws = draws, cores = cores, seed = seed, categories = categories)),
             class = "bits_fit")
 }
 
@@ -58,7 +63,7 @@ print.bits_fit <- function(x, ...) {
   shown <- utils::head(pairs, 5)
   cat("BART model with interaction scores\n",
       x$formula, "\n",
-      nrow(x$X), " rows, ", ncol(x$X), " scored predictors, ",
+      nrow(x$X), " rows, ", length(x$predictors), " scored predictors, ",
       n_chains, if (n_chains == 1) " chain with " else " chains with ", nrow(x$scores) / n_chains, " draws each\n\n",
       "Highest ", nrow(shown), " of ", nrow(pairs), " pairs, with 95% intervals. ",
       "`first` and `top3` are shares of the draws:\n", sep = "")

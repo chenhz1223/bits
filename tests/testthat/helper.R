@@ -16,9 +16,9 @@ scores <- function(formula, data, n_trees = 10) {
 # Runs calc.interaction() without the scoring step and returns the trees and predictors it would score
 passed_to_shap <- function(formula, data, n_trees = 10) {
   seen <- NULL
-  local_mocked_bindings(score_trees = function(trees, X) {
+  local_mocked_bindings(score_trees = function(trees, X, predictor) {
     seen <<- list(trees = trees, X = X)
-    array(0, c(length(unique(trees$posterior_sample)), ncol(X), ncol(X)))
+    array(0, c(length(unique(trees$posterior_sample)), max(predictor), max(predictor)))
   })
   seen$result <- scores(formula, data, n_trees)
   c(seen["trees"], seen["X"], list(result = seen$result))

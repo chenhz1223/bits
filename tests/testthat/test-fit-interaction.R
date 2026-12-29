@@ -25,7 +25,7 @@ test_that("the scores can be made again from a fit that was saved and opened", {
     opened <- readRDS(file)
     expect_identical(opened, fit)
     # a model that lost its trees would give only zeros here
-    expect_identical(score_pairs(opened$trees, opened$X, opened$scale), fit$scores)
+    expect_identical(score_pairs(opened$trees, opened$X, opened$scale, opened$predictors), fit$scores)
     expect_gt(mean(opened$scores[["x4 : x3"]]), 0)
   }
 })

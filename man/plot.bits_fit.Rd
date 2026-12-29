@@ -57,6 +57,10 @@ Points are blue where the second predictor is low, gray near its median and oran
 the interaction is a product, \code{x3 * x4}, the points form a cross: the orange ones rise from left to right
 and the blue ones fall. Some shape can appear even when nothing interacts, so look at the ranking and the
 size of the values first.
+
+A categorical predictor can be either of the two. As the second one, it has one color per category, up to
+7. As the first one, it has one place on the x-axis per category, and the points are spread out sideways
+to keep them apart.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}

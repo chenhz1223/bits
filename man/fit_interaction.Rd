@@ -14,7 +14,8 @@ fit_interaction(
   warmup = 1000,
   draws = 1000,
   cores = 4,
-  seed = 42
+  seed = 42,
+  categories = c("together", "separate")
 )
 }
 \arguments{
@@ -41,6 +42,9 @@ gives slightly different scores than using 2 or more, even with the same seed.}
 
 \item{seed}{A whole number that fixes the random numbers. Try a few seeds to see how much the scores
 depend on it.}
+
+\item{categories}{How to score a categorical predictor: \code{"together"} as one variable, or \code{"separate"} with
+one score for each category.}
 }
 \value{
 An object of class \code{bits_fit}, a list with:
@@ -48,9 +52,10 @@ An object of class \code{bits_fit}, a list with:
 \item \code{scores}: the scores, exactly as \code{\link[=calc.interaction]{calc.interaction()}} returns them.
 \item \code{trees}: a data frame with one row per tree node, for all posterior draws.
 \item \code{X}: the predictor table the trees were fitted on. \code{var} in \code{trees} is a column number of \code{X}.
+\item \code{predictors}: for each scored predictor, its columns in \code{X} and, if it is categorical, its categories.
 \item \code{scale}: for each chain, the number that turns a value from the trees into the units of the outcome.
 \item \code{formula}: the model formula, as text.
-\item \code{settings}: the settings used, from \code{power} to \code{seed}.
+\item \code{settings}: the settings used, from \code{power} to \code{categories}.
 }
 }
 \description{

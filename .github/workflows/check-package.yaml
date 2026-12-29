@@ -1,4 +1,5 @@
-# Builds the package and runs its tests on Mac, Windows and Linux.
+# Builds the package and runs its tests on Windows and Linux. The Mac checks are run by hand, on the Mac used for development,
+# because GitHub often had no free Mac machine.
 # Based on https://github.com/r-lib/actions/blob/v2/examples/check-standard.yaml
 name: Check package
 
@@ -21,7 +22,6 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - {os: macos-latest, r: release}
           - {os: windows-latest, r: release}
           - {os: ubuntu-latest, r: release}
           - {os: ubuntu-latest, r: oldrel-1}

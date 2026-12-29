@@ -45,15 +45,32 @@ test_that("the shape plot shows the true interaction, in the outcome's units", {
   }
 })
 
-test_that("a category gets two separate colors, and wrong pairs are refused", {
+test_that("a categorical predictor can be the color or the x-axis, and wrong pairs are refused", {
   skip_on_cran()
   d <- sim_data()
   d$site <- factor(rep(c("A", "B", "C"), length.out = nrow(d)))
   capture.output(fit <- fit_interaction(y ~ x3 + x4 + site, d, n_trees = 10, warmup = 100, draws = 50))
-  p <- plot(fit, type = "shape", pair = c("x3", "site.B"))
-  expect_equal(as.character(p$data$second), as.character(as.integer(d$site == "B")))
-  expect_equal(length(unique(ggplot2::layer_data(p, 3)$colour)), 2)
-  for (pair in list("x3", c("x3", "x3"), c("x3", "site"), c("x3", "x4", "site.B"))) {
+  # `site` as the color: one color per category
+  p <- plot(fit, type = "shape", pair = c("x3", "site"))
+  expect_equal(p$data$second, d$site)
+  expect_equal(length(unique(ggplot2::layer_data(p, 3)$colour)), 3)
+  # `site` on the x-axis: each point stays next to its category, and its line stays with it
+  p <- plot(fit, type = "shape", pair = c("site", "x3"))
+  expect_equal(p$data$x, d$site)
+  points <- ggplot2::layer_data(p, 3)
+  expect_equal(round(as.numeric(points$x)), as.integer(d$site))
+  expect_equal(points$x, ggplot2::layer_data(p, 2)$x)
+  for (pair in list("x3", c("x3", "x3"), c("x3", "site.B"), c("x3", "x4", "site"))) {
     expect_error(plot(fit, type = "shape", pair = pair), "must name two different predictors", fixed = TRUE)
   }
+})
+
+test_that("a predictor with many categories goes on the x-axis", {
+  skip_on_cran()
+  d <- sim_data()
+  d$site <- factor(rep(letters[1:8], length.out = nrow(d)))
+  d$y <- d$x3 + rep(c(-3, 3), length.out = nrow(d)) * d$x3
+  capture.output(fit <- fit_interaction(y ~ site + x3, d, n_trees = 10, warmup = 100, draws = 50))
+  expect_equal(plot(fit, type = "shape")$data$x, d$site)
+  expect_error(plot(fit, type = "shape", pair = c("x3", "site")), "`site` has 8 categories", fixed = TRUE)
 })
