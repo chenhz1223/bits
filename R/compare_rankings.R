@@ -73,6 +73,13 @@ compare_rankings <- function(fit1, fit2, top = 3) {
     stop("The two fits must have the same scored predictors. Only one of them has: ", paste(only, collapse = ", "), ".",
          if (length(unique(settings)) > 1) " The fits also have different settings for `categories`.", call. = FALSE)
   }
+  # with categories = "separate", `site.A` can be a category in one fit and a column of the data in the other
+  meaning <- cbind(predictor_origin(fit1), predictor_origin(fit2)[match(names, names(fit2$predictors))])
+  other <- which(meaning[, 1] != meaning[, 2])  # NA for fits from before version 0.4, which do not say it
+  if (length(other) > 0) {
+    stop("The two fits must have the same scored predictors. These have the same name but are not the same: ",
+         paste(names[other], collapse = ", "), ".", call. = FALSE)
+  }
 
   # The same pair can be another column in the second fit, and its two names can be the other way round
   pairs <- pair_table(names)
@@ -104,6 +111,17 @@ compare_rankings <- function(fit1, fit2, top = 3) {
                                 values_known = !is.null(fit1$X) && !is.null(fit2$X))
   class(result) <- c("bits_rankings", "data.frame")
   result
+}
+
+# What each scored predictor stands for, as text: a variable of the data, or one category of it. NA if the fit does not
+# say it
+predictor_origin <- function(fit) {
+  variables <- fit_info(fit)$variables
+  if (!is.list(variables)) return(rep(NA_character_, length(fit$predictors)))
+  if (!identical(fit$settings$categories, "separate")) return(paste("variable", names(fit$predictors)))
+  origin <- column_origin(variables)
+  ifelse(is.na(origin$category), paste("variable", origin$variable),
+         paste("category", origin$category, "of", origin$variable))
 }
 
 # The place of each average score, 1 for the highest. Nearly equal averages share the better place, as in leaders()

@@ -108,19 +108,25 @@ check_input <- function(formula, data, uses_stan4bart, categories) {
 
   # these are the names that the scores will have
   if (categories == "separate") {
-    check_names(colnames(dbarts::makeModelMatrixFromDataFrame(data[used_rows, scored, drop = FALSE])))
+    columns <- lapply(scored, function(name) {
+      colnames(dbarts::makeModelMatrixFromDataFrame(data[used_rows, name, drop = FALSE]))
+    })
+    variable <- rep(scored, lengths(columns))
+    columns <- unlist(columns)
+    categorical <- vapply(data[variable], function(x) is.factor(x) || is.character(x), NA)
+    category <- ifelse(categorical, substring(columns, nchar(variable) + 2), NA)  # `site.A` without `site.`
+    check_names(separate_names(columns, variable, category))
   } else {
     check_names(scored)
   }
 }
 
-# stop early if two predictors, or two pairs, would have the same name. For example, category A of `site` is called
-# `site.A` with categories = "separate", which can also be the name of a column
+# stop early if two predictors, or two pairs, would have the same name
 check_names <- function(names) {
   same <- unique(names[duplicated(names)])
   if (length(same) > 0) {
-    stop("Several predictors would have the same name: ", paste(same, collapse = ", "),
-         ". Rename a column of `data`, or use `categories = \"together\"`.", call. = FALSE)
+    stop("Several predictors would have the same name: ", paste(same, collapse = ", "), ". Rename a column of `data`.",
+         call. = FALSE)
   }
   pairs <- if (length(names) > 1) pair_table(names)$pair
   same <- unique(pairs[duplicated(pairs)])
@@ -380,9 +386,32 @@ find_predictors <- function(X, data) {
   found
 }
 
-# The same kind of list, with every column as a predictor of its own
-separate_predictors <- function(X) {
-  stats::setNames(lapply(seq_len(ncol(X)), function(k) list(columns = k, categories = NULL)), colnames(X))
+# The same kind of list, with every column of the table as a predictor of its own. `variables` comes from
+# find_predictors(). Without it, the names are those of the columns
+separate_predictors <- function(X, variables = NULL) {
+  names <- colnames(X)
+  if (!is.null(variables)) {
+    origin <- column_origin(variables)
+    names <- separate_names(names, origin$variable, origin$category)
+  }
+  stats::setNames(lapply(seq_len(ncol(X)), function(k) list(columns = k, categories = NULL)), names)
+}
+
+# Which variable of the data each column of BART's table comes from, and which category it stands for, or NA if the
+# variable is not categorical. This identifies a column even if its name does not
+column_origin <- function(variables) {
+  category <- lapply(variables, function(part) {
+    if (is.null(part$categories)) return(rep(NA_character_, length(part$columns)))
+    if (length(part$columns) == 1) part$categories[2] else part$categories
+  })
+  data.frame(variable = rep(names(variables), lengths(category)), category = unlist(category, use.names = FALSE))
+}
+
+# The names of the predictors with categories = "separate". Category A of `site` is called `site.A`, like its column. If
+# another predictor has that name too, such as a column of the data, the category is called `site[A]` instead
+separate_names <- function(columns, variable, category) {
+  unclear <- columns %in% columns[duplicated(columns)] & !is.na(category)
+  ifelse(unclear, paste0(variable, "[", category, "]"), columns)
 }
 
 # The predictor number of each column of BART's table
