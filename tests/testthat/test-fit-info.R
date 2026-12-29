@@ -88,6 +88,11 @@ test_that("a fit from version 0.3.0 still works, and what it does not know is NA
   expect_output(print(fit), "Saved with bits 0.3", fixed = TRUE)
   expect_s3_class(tree_summary(fit), "bits_trees")
   for (type in c("strength", "heatmap", "shape")) expect_s3_class(plot(fit, type = type), "ggplot")
+  expect_equal(info$rows, nrow(fit$X))
+  # a fit from before `rows` was added. In R, `info$rows` would also find `rows_left_out`
+  earlier <- fit
+  earlier$info <- list(rows_left_out = 0)
+  expect_equal(fit_info(earlier)$rows, nrow(fit$X))
   # if the settings do not match the scores, the chains are not known
   fit$settings$draws <- 10
   expect_true(is.na(fit_info(fit)$chains))

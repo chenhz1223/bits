@@ -4,17 +4,26 @@
 #' come from. The result can be saved with [saveRDS()] and opened again in a later session.
 #'
 #' @inheritParams calc.interaction
+#' @param keep_trees Keep the trees and the predictor table in the result? With `FALSE`, the fit needs much less space,
+#'   but [tree_summary()] and the shape plot do not work with it. The scores are the same.
 #'
 #' @details
 #' See [calc.interaction()] for the model, how the scores are computed, and their limits.
 #'
 #' The result holds the predictor values of every row in the model, so take care when you share a saved
-#' file. It does not hold the original model from `stan4bart` or `dbarts`, so it cannot make predictions.
+#' file. With `keep_trees = FALSE` it does not hold these rows, but it still holds the names and categories of the
+#' predictors, and any warnings.
+#'
+#' `keep_trees = FALSE` saves space after the fit. Fitting itself needs about as much memory as before, because the
+#' scores come from the trees.
+#'
+#' The result does not hold the original model from `stan4bart` or `dbarts`, so it cannot make predictions.
 #'
 #' @return An object of class `bits_fit`, a list with:
 #' * `scores`: the scores, exactly as [calc.interaction()] returns them.
-#' * `trees`: a data frame with one row per tree node, for all posterior draws.
+#' * `trees`: a data frame with one row per tree node, for all posterior draws. `NULL` with `keep_trees = FALSE`.
 #' * `X`: the predictor table the trees were fitted on. `var` in `trees` is a column number of `X`.
+#'   `NULL` with `keep_trees = FALSE`.
 #' * `predictors`: for each scored predictor, its columns in `X` and, if it is categorical, its categories.
 #' * `scale`: for each chain, the number that turns a value from the trees into the units of the outcome.
 #' * `formula`: the model formula, as text.
@@ -26,6 +35,7 @@
 #'     * `outcome`, `outcome_type`, `link`: the name of the outcome, whether it is `"numeric"` or `"yes/no"`, and the
 #'       scale the model works on.
 #'     * `units`: the units of the scores.
+#'     * `rows`: how many rows the model used.
 #'     * `rows_left_out`: how many rows were dropped because of missing values.
 #'     * `divergent`: for models from `stan4bart`, the number of kept draws in which the sampler for the terms
 #'       outside `bart()` had problems, called divergent transitions. `NA` for `dbarts`, which has no such check.
@@ -55,7 +65,7 @@
 #' @export
 fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
                             chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42,
-                            categories = c("together", "separate")) {
+                            categories = c("together", "separate"), keep_trees = TRUE) {
   categories <- match.arg(categories)
   if (!inherits(formula, "formula") || length(formula) != 3) {
     stop("`formula` must be a formula with an outcome, such as y ~ x1 + x2.", call. = FALSE)
@@ -69,6 +79,7 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
   check_whole_number(draws, "draws")
   check_whole_number(cores, "cores")
   check_whole_number(seed, "seed", smallest = 0)
+  if (!isTRUE(keep_trees) && !isFALSE(keep_trees)) stop("`keep_trees` must be TRUE or FALSE.", call. = FALSE)
   warnings <- character()
   kept <- withCallingHandlers(
     fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed),
@@ -77,10 +88,12 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
   if (length(predictors) < 2) stop("Interactions need at least 2 predictors inside bart().", call. = FALSE)
   scores <- score_pairs(kept$trees, kept$X, kept$scale, predictors)
   info <- c(kept$info, list(warnings = warnings, chains = length(kept$scale),
-                            draws = nrow(scores) / length(kept$scale), method = "path-dependent SHAP",
-                            variables = kept$predictors, pairs = pair_table(names(predictors))))
+                            draws = nrow(scores) / length(kept$scale), rows = nrow(kept$X),
+                            method = "path-dependent SHAP", variables = kept$predictors,
+                            pairs = pair_table(names(predictors))))
   structure(list(scores = scores,
-                 trees = kept$trees, X = kept$X, predictors = predictors, scale = kept$scale,
+                 trees = if (keep_trees) kept$trees, X = if (keep_trees) kept$X,
+                 predictors = predictors, scale = kept$scale,
                  # as text, because a formula also carries the variables around it, which would be saved with the fit
                  formula = paste(trimws(deparse(formula)), collapse = " "),
                  settings = list(power = power, base = base, n_trees = n_trees, chains = chains, warmup = warmup,
@@ -99,7 +112,7 @@ print.bits_fit <- function(x, ...) {
   shown <- utils::head(pairs, 5)
   cat("BART model with interaction scores\n",
       x$formula, "\n",
-      nrow(x$X), " rows, ", length(x$predictors), " scored predictors, ",
+      fit_info(x)$rows, " rows, ", length(x$predictors), " scored predictors, ",
       sampler, "\n",
       paste0(info_lines(fit_info(x)), "\n"), "\n",
       "Highest ", nrow(shown), " of ", nrow(pairs), " pairs, with 95% posterior score intervals. ",

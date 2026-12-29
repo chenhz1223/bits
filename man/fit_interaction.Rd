@@ -15,7 +15,8 @@ fit_interaction(
   draws = 1000,
   cores = 4,
   seed = 42,
-  categories = c("together", "separate")
+  categories = c("together", "separate"),
+  keep_trees = TRUE
 )
 }
 \arguments{
@@ -45,13 +46,17 @@ depend on it.}
 
 \item{categories}{How to score a categorical predictor: \code{"together"} as one variable, or \code{"separate"} with
 one score for each category.}
+
+\item{keep_trees}{Keep the trees and the predictor table in the result? With \code{FALSE}, the fit needs much less space,
+but \code{\link[=tree_summary]{tree_summary()}} and the shape plot do not work with it. The scores are the same.}
 }
 \value{
 An object of class \code{bits_fit}, a list with:
 \itemize{
 \item \code{scores}: the scores, exactly as \code{\link[=calc.interaction]{calc.interaction()}} returns them.
-\item \code{trees}: a data frame with one row per tree node, for all posterior draws.
+\item \code{trees}: a data frame with one row per tree node, for all posterior draws. \code{NULL} with \code{keep_trees = FALSE}.
 \item \code{X}: the predictor table the trees were fitted on. \code{var} in \code{trees} is a column number of \code{X}.
+\code{NULL} with \code{keep_trees = FALSE}.
 \item \code{predictors}: for each scored predictor, its columns in \code{X} and, if it is categorical, its categories.
 \item \code{scale}: for each chain, the number that turns a value from the trees into the units of the outcome.
 \item \code{formula}: the model formula, as text.
@@ -64,6 +69,7 @@ have it. It is a list with:
 \item \code{outcome}, \code{outcome_type}, \code{link}: the name of the outcome, whether it is \code{"numeric"} or \code{"yes/no"}, and the
 scale the model works on.
 \item \code{units}: the units of the scores.
+\item \code{rows}: how many rows the model used.
 \item \code{rows_left_out}: how many rows were dropped because of missing values.
 \item \code{divergent}: for models from \code{stan4bart}, the number of kept draws in which the sampler for the terms
 outside \code{bart()} had problems, called divergent transitions. \code{NA} for \code{dbarts}, which has no such check.
@@ -85,7 +91,13 @@ come from. The result can be saved with \code{\link[=saveRDS]{saveRDS()}} and op
 See \code{\link[=calc.interaction]{calc.interaction()}} for the model, how the scores are computed, and their limits.
 
 The result holds the predictor values of every row in the model, so take care when you share a saved
-file. It does not hold the original model from \code{stan4bart} or \code{dbarts}, so it cannot make predictions.
+file. With \code{keep_trees = FALSE} it does not hold these rows, but it still holds the names and categories of the
+predictors, and any warnings.
+
+\code{keep_trees = FALSE} saves space after the fit. Fitting itself needs about as much memory as before, because the
+scores come from the trees.
+
+The result does not hold the original model from \code{stan4bart} or \code{dbarts}, so it cannot make predictions.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}

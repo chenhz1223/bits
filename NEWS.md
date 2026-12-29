@@ -4,6 +4,7 @@
 * `plot(fit, type = "shape")` asks for a `pair` if no pair scored above 0, or if several pairs share the highest average score, instead of drawing the first pair.
 * New function `diagnose_interactions()`. It shows whether the chains agree on the scores of the highest pairs, and how exact the average scores are. It needs the package `posterior`, which is optional.
 * New function `compare_pairs()`. It shows how much higher one pair scores than another, and in how many posterior draws. The difference is taken within each draw, which overlapping intervals in a plot cannot show.
+* `fit_interaction()` has a new option `keep_trees = FALSE`. The fit then leaves out the trees and the predictor table, so it needs much less space. The scores are the same, but the shape plot and `tree_summary()` need a fit with trees.
 * New function `compare_rankings()`. It shows whether two fits, such as the same model with two seeds, rank the pairs in the same way: the highest pair of each fit, the largest change in the share of first places, and how many of the top pairs are in both.
 * A fit now records what you need to understand it later, in `info`: package versions, the type of outcome, the units of the scores, the number of rows left out, warnings during the fit, and which predictors each score belongs to. Printing a fit shows the units and any problems. Fits saved with version 0.3 can still be used.
 * `fit_interaction()` reports divergent transitions, a sign of sampling problems in models with a term outside `bart()`. `stan4bart` records them but gives no warning.

@@ -60,6 +60,7 @@ predictors differ, the function stops, because the pairs would then compete with
 
 \strong{Not every difference in the data is noticed.} A fit does not keep the values of the outcome, of the groups, or of
 predictors outside \code{bart()}. If only those differ, there is no note, unless both fits have the same seed.
+With \code{keep_trees = FALSE}, a fit does not keep the values of the scored predictors either.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}

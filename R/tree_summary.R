@@ -37,6 +37,7 @@
 #' @export
 tree_summary <- function(fit) {
   if (!inherits(fit, "bits_fit")) stop("`fit` must be a fit from fit_interaction().", call. = FALSE)
+  check_trees(fit, "tree_summary()")
   predictor <- predictor_numbers(fit$predictors)
   counts <- do.call(describe_trees_cpp, cpp_input(fit$trees, fit$X, predictor)[c("draw", "var", "value", "n",
                                                                                  "predictor")])

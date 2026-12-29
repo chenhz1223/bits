@@ -28,6 +28,7 @@
 #' interaction equally between the two predictors, so the height is one half of the full effect. The score
 #' of a pair is the average distance of these values from 0, taken in each draw. BART pulls effects towards
 #' 0, most strongly in small datasets, so the values tend to be smaller than the true ones.
+#' The shape plot does not work for a fit with `keep_trees = FALSE`.
 #'
 #' Points are blue where the second predictor is low, gray near its median and orange where it is high. If
 #' the interaction is a product, `x3 * x4`, the points form a cross: the orange ones rise from left to right
@@ -60,6 +61,7 @@ plot.bits_fit <- function(x, type = c("strength", "heatmap", "shape"), pairs = 1
   type <- match.arg(type)
   check_whole_number(pairs, "pairs")
   check_level(level)
+  if (type == "shape") check_trees(x, "The shape plot")
   switch(type,
          strength = plot_strength(summary(x, level = level), pairs, level),
          heatmap = plot_heatmap(colMeans(x$scores), names(x$predictors)),

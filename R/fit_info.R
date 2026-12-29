@@ -29,13 +29,18 @@ count_divergent <- function(draws) {
 
 # `info` of a fit. For a fit from before version 0.4, what can be worked out is filled in, and the rest is NA
 fit_info <- function(fit) {
-  if (!is.null(fit$info)) return(fit$info)
+  if (!is.null(fit$info)) {
+    info <- fit$info
+    if (is.null(info[["rows"]])) info$rows <- nrow(fit$X)  # fits from before `keep_trees` was added
+    return(info)
+  }
   chains <- length(fit$scale)
   draws <- nrow(fit$scores) / chains
   agrees <- identical(c(chains, draws) + 0, c(fit$settings$chains, fit$settings$draws) + 0)
-  list(versions = NA, package = NA, outcome = NA, outcome_type = NA, link = NA, units = NA, rows_left_out = NA,
-       divergent = NA, warnings = NA, chains = if (agrees) chains else NA, draws = if (agrees) draws else NA,
-       method = "path-dependent SHAP", variables = NA, pairs = pair_table(names(fit$predictors)))
+  list(versions = NA, package = NA, outcome = NA, outcome_type = NA, link = NA, units = NA, rows = nrow(fit$X),
+       rows_left_out = NA, divergent = NA, warnings = NA, chains = if (agrees) chains else NA,
+       draws = if (agrees) draws else NA, method = "path-dependent SHAP", variables = NA,
+       pairs = pair_table(names(fit$predictors)))
 }
 
 # what the reader of a printed fit should know about the scores, one line each
@@ -51,4 +56,12 @@ info_lines <- function(info) {
     },
     if (length(info$warnings) > 0) paste0("Warnings during the fit: ", length(info$warnings),
                                           ". They are kept in `info$warnings`."))
+}
+
+# Stops if a fit was made with `keep_trees = FALSE`. `what` is the function that needs the trees
+check_trees <- function(fit, what) {
+  if (is.null(fit$trees)) {
+    stop(what, " needs the trees, and this fit was made with `keep_trees = FALSE`. Fit the model again with ",
+         "`keep_trees = TRUE`.", call. = FALSE)
+  }
 }

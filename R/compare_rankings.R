@@ -30,6 +30,7 @@
 #'
 #' **Not every difference in the data is noticed.** A fit does not keep the values of the outcome, of the groups, or of
 #' predictors outside `bart()`. If only those differ, there is no note, unless both fits have the same seed.
+#' With `keep_trees = FALSE`, a fit does not keep the values of the scored predictors either.
 #'
 #' @return A data frame with one row per pair. The order of the rows follows the average of `mean1` and `mean2`. Its
 #' columns are:
@@ -111,7 +112,7 @@ fit_differences <- function(fit1, fit2) {
     paste0(name, " (", format(value1), " and ", format(value2), ")")
   }
   setting <- function(name) both(paste0("`", name, "`"), fit1$settings[[name]], fit2$settings[[name]])
-  rows <- both("the number of rows", nrow(fit1$X), nrow(fit2$X))
+  rows <- both("the number of rows", fit_info(fit1)$rows, fit_info(fit2)$rows)
   c(if (!identical(fit1$formula, fit2$formula)) "the formula",
     both("the type of outcome", fit_info(fit1)$outcome_type, fit_info(fit2)$outcome_type),
     unlist(lapply(c("power", "base", "n_trees"), setting)),
@@ -120,13 +121,15 @@ fit_differences <- function(fit1, fit2) {
     unlist(lapply(c("chains", "warmup", "draws"), setting)))
 }
 
-# Do two fits have the same predictor values in the same rows? The columns can be in another order
+# Do two fits have the same predictor values in the same rows? The columns can be in another order. Without the values,
+# which a fit with `keep_trees = FALSE` does not have, only the categories are compared
 same_predictors <- function(fit1, fit2) {
+  known <- !is.null(fit1$X) && !is.null(fit2$X)
   all(vapply(names(fit1$predictors), function(name) {
     part1 <- fit1$predictors[[name]]
     part2 <- fit2$predictors[[name]]
     identical(part1$categories, part2$categories) &&
-      identical(unname(fit1$X[, part1$columns]), unname(fit2$X[, part2$columns]))
+      (!known || identical(unname(fit1$X[, part1$columns]), unname(fit2$X[, part2$columns])))
   }, NA))
 }
 
@@ -174,7 +177,7 @@ print.bits_rankings <- function(x, n = 5, ...) {
         sep = "")
   } else if (about$same_seed && !about$same_scores) {
     cat("Both fits have the same seed, but their scores differ. Something else may not be the same, such as\n",
-        "the outcome, the groups, `cores` or the package versions.\n", sep = "")
+        "the data, `cores` or the package versions.\n", sep = "")
   } else if (about$same_seed) {
     cat("Both fits have the same seed and settings, so this does not show whether the ranking repeats.\n")
   }

@@ -28,7 +28,8 @@ test_that("the options reach both models", {
 })
 
 test_that("calc.interaction() has the same options and defaults, and passes them on", {
-  expect_equal(formals(calc.interaction), formals(fit_interaction))
+  # it returns only the scores, so there are no trees to keep
+  expect_equal(c(formals(calc.interaction), keep_trees = TRUE), as.list(formals(fit_interaction)))
   passed <- NULL
   local_mocked_bindings(fit_interaction = function(...) {
     passed <<- list(...)
