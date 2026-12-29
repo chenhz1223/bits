@@ -41,6 +41,12 @@ predictors are correlated. In one simulated dataset with 4 predictors and no int
 pair still ranked first in 57\% of the draws, with a small score. The share also tends to be higher
 when there are fewer pairs, so look at the size of the score as well.
 
+\strong{Categorical predictors with more than two categories tend to rank too high.} BART gets one column per
+category and splits on such a predictor more often, even if it has no effect. We simulated 80 datasets
+without any interaction, with 200 rows and 4 predictors, one of them with 3 or 6 categories. The highest pair
+included that predictor in 79 of them, although only half of the pairs did. Its scores were small, so
+look at the size of the score and not only at the rank.
+
 A pair with a score of 0 in a draw does not count as first or in the top there. The column \code{first}
 can therefore add up to less than 1.
 

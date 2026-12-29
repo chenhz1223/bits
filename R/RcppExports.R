@@ -9,3 +9,7 @@ pair_values_cpp <- function(draw, var, value, n, X, predictor, n_draws, first, s
     .Call(`_bits_pair_values_cpp`, draw, var, value, n, X, predictor, n_draws, first, second)
 }
 
+describe_trees_cpp <- function(draw, var, value, n, predictor) {
+    .Call(`_bits_describe_trees_cpp`, draw, var, value, n, predictor)
+}
+

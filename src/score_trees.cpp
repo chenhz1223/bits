@@ -193,3 +193,38 @@ Rcpp::NumericMatrix pair_values_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVecto
   });
   return values;
 }
+
+// What the trees look like: the number of splits of every tree, and for every two predictors, the number of trees that
+// use both on the way to one leaf (`trees`) and the number of draws with at least one such tree (`draws`). The diagonal
+// counts the trees and draws that use a predictor at all
+// [[Rcpp::export]]
+Rcpp::List describe_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value,
+                              Rcpp::NumericVector n, Rcpp::IntegerVector predictor) {
+  const int n_nodes = draw.size(), p = Rcpp::max(predictor);
+  const Nodes nodes = {var.begin(), value.begin(), n.begin(), predictor.begin()};
+  std::vector<int> splits;
+  Rcpp::IntegerMatrix trees(p, p), draws(p, p);  // start at 0
+  std::vector<int> last_tree(p * p, -1), last_draw(p * p, -1);  // so that each tree and draw counts once
+  std::vector<Leaf> leaves;
+
+  int node = 0;
+  while (node < n_nodes) {
+    const int tree = splits.size(), d = draw[node];
+    leaves.clear();
+    node = collect_leaves(nodes, node, n_nodes, {}, leaves);
+    splits.push_back(leaves.size() - 1);
+    for (const Leaf& leaf : leaves) {
+      for (const PathPredictor& a : leaf.path.predictors) {
+        for (const PathPredictor& b : leaf.path.predictors) {
+          const int cell = a.predictor + p * b.predictor;
+          if (last_tree[cell] != tree) trees[cell]++;
+          if (last_draw[cell] != d) draws[cell]++;
+          last_tree[cell] = tree;
+          last_draw[cell] = d;
+        }
+      }
+    }
+  }
+  return Rcpp::List::create(Rcpp::Named("splits") = Rcpp::wrap(splits), Rcpp::Named("trees") = trees,
+                            Rcpp::Named("draws") = draws);
+}

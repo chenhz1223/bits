@@ -46,10 +46,26 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// describe_trees_cpp
+Rcpp::List describe_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value, Rcpp::NumericVector n, Rcpp::IntegerVector predictor);
+RcppExport SEXP _bits_describe_trees_cpp(SEXP drawSEXP, SEXP varSEXP, SEXP valueSEXP, SEXP nSEXP, SEXP predictorSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type draw(drawSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type var(varSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type value(valueSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type n(nSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type predictor(predictorSEXP);
+    rcpp_result_gen = Rcpp::wrap(describe_trees_cpp(draw, var, value, n, predictor));
+    return rcpp_result_gen;
+END_RCPP
+}
 
 static const R_CallMethodDef CallEntries[] = {
     {"_bits_score_trees_cpp", (DL_FUNC) &_bits_score_trees_cpp, 7},
     {"_bits_pair_values_cpp", (DL_FUNC) &_bits_pair_values_cpp, 9},
+    {"_bits_describe_trees_cpp", (DL_FUNC) &_bits_describe_trees_cpp, 5},
     {NULL, NULL, 0}
 };
 

@@ -20,7 +20,8 @@
 #' * `formula`: the model formula, as text.
 #' * `settings`: the settings used, from `power` to `categories`.
 #'
-#' @seealso [summary.bits_fit()] for the ranking table and [plot.bits_fit()] for plots.
+#' @seealso [summary.bits_fit()] for the ranking table, [plot.bits_fit()] for plots, and
+#'   [tree_summary()] for a look at the trees.
 #'
 #' @examplesIf interactive()
 #' # x3 and x4 interact, and each of 10 clinics has its own level

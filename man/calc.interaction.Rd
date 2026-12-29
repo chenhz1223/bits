@@ -81,6 +81,8 @@ within one model, not between models with different outcomes.
 \item BART splits on one category of a categorical predictor at a time. By default, SHAP still treats all of its
 categories as one variable, so there is one score per pair, such as \code{site : x1}. Before version 0.3, and
 with \code{categories = "separate"}, each category has its own score, such as \code{site.B : x1}.
+\item Pairs with a categorical predictor that has more than two categories tend to rank too high, even without
+an interaction. See \code{\link[=summary.bits_fit]{summary.bits_fit()}}.
 \item A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.
 \item Transformations such as \code{log(x1)} and products such as \code{x1 * x2} are not supported for the
 outcome or the scored predictors. Add them to \code{data} as columns first.

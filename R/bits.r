@@ -143,6 +143,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #' * BART splits on one category of a categorical predictor at a time. By default, SHAP still treats all of its
 #'   categories as one variable, so there is one score per pair, such as `site : x1`. Before version 0.3, and
 #'   with `categories = "separate"`, each category has its own score, such as `site.B : x1`.
+#' * Pairs with a categorical predictor that has more than two categories tend to rank too high, even without
+#'   an interaction. See [summary.bits_fit()].
 #' * A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.
 #' * Transformations such as `log(x1)` and products such as `x1 * x2` are not supported for the
 #'   outcome or the scored predictors. Add them to `data` as columns first.
