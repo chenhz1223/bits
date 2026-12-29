@@ -77,6 +77,13 @@ check_whole_number <- function(value, name, smallest = 1) {
   }
 }
 
+# stop early if the width of an interval is not a share, such as 95 instead of 0.95
+check_level <- function(level) {
+  if (!is.numeric(level) || length(level) != 1 || is.na(level) || level <= 0 || level >= 1) {
+    stop("`level` must be one number between 0 and 1.", call. = FALSE)
+  }
+}
+
 # The predictor table BART was fitted on. Tree variable numbers refer to its columns, so names must come from here
 bart_predictors <- function(bart_model) {
   if (inherits(bart_model, "stan4bartFit")) X <- bart_model$bartData@x

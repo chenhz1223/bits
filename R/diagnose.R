@@ -84,23 +84,33 @@ diagnose_interactions <- function(fit, top = 5) {
 # One row of the table. `scores` and `first` have one row per draw and one column per chain
 diagnose_draws <- function(scores, first) {
   chains <- ncol(scores)
-  averages <- colMeans(scores)
-  shares <- colMeans(first)
-  stuck <- sum(apply(scores, 2, function(x) all(x == x[1])))
+  stuck <- stuck_chains(scores)
   problem <- if (all(scores == 0)) "always scores 0"
              else if (stuck == chains) "every chain always gives the same score"
              else if (stuck > 0) paste(stuck, "of", chains, "chains always",
                                        if (stuck == 1) "gives" else "give", "the same score")
              else NA_character_
-  # with one chain there is nothing to compare
-  among <- function(x, f) if (chains > 1) f(x) else NA_real_
-  # for chains that are stuck at different scores, posterior gives some of these numbers, but they mean nothing
-  known <- function(f) if (stuck < chains) f(scores) else NA_real_
-  data.frame(mean = mean(scores), mcse = known(posterior::mcse_mean),
-             chain_low = among(averages, min), chain_high = among(averages, max),
-             first_low = among(shares, min), first_high = among(shares, max), zero = mean(scores == 0),
-             rhat = if (chains > 1) known(posterior::rhat) else NA_real_, ess_bulk = known(posterior::ess_bulk),
-             ess_tail = known(posterior::ess_tail), problem = problem)
+  shares <- if (chains > 1) range(colMeans(first)) else c(NA_real_, NA_real_)
+  numbers <- chain_numbers(scores)
+  data.frame(mean = mean(scores), numbers[c("mcse", "chain_low", "chain_high")],
+             first_low = shares[1], first_high = shares[2], zero = mean(scores == 0),
+             numbers[c("rhat", "ess_bulk", "ess_tail")], problem = problem)
+}
+
+# In how many chains every draw has the same value
+stuck_chains <- function(values) sum(apply(values, 2, function(x) all(x == x[1])))
+
+# Whether the chains agree on some value, with one row per draw and one column per chain. What cannot be computed is NA
+chain_numbers <- function(values) {
+  several <- ncol(values) > 1  # with one chain there is nothing to compare
+  averages <- if (several) range(colMeans(values)) else c(NA_real_, NA_real_)
+  # for chains that are stuck at different values, posterior gives some of these numbers, but they mean nothing
+  known <- requireNamespace("posterior", quietly = TRUE) && stuck_chains(values) < ncol(values)
+  data.frame(chain_low = averages[1], chain_high = averages[2],
+             mcse = if (known) posterior::mcse_mean(values) else NA_real_,
+             rhat = if (known && several) posterior::rhat(values) else NA_real_,
+             ess_bulk = if (known) posterior::ess_bulk(values) else NA_real_,
+             ess_tail = if (known) posterior::ess_tail(values) else NA_real_)
 }
 
 #' @rdname diagnose_interactions

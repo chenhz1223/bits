@@ -121,11 +121,7 @@ category_colors <- c("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#00
 
 # one point per row: the average signed value of the pair, with its interval over the draws
 plot_shape <- function(fit, pair, level) {
-  numbers <- match(pair, names(fit$predictors))
-  if (length(pair) != 2 || anyNA(numbers) || numbers[1] == numbers[2]) {
-    stop("`pair` must name two different predictors of the fit: ", paste(names(fit$predictors), collapse = ", "), ".",
-         call. = FALSE)
-  }
+  numbers <- pair_numbers(fit, pair, "pair")
   first <- predictor_values(fit, numbers[1])
   second <- predictor_values(fit, numbers[2])
   if (is.factor(second) && nlevels(second) > length(category_colors)) {

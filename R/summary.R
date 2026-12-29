@@ -75,9 +75,7 @@
 #' print(summary(fit), digits = 2)
 #' @export
 summary.bits_fit <- function(object, level = 0.95, top = 3, ...) {
-  if (!is.numeric(level) || length(level) != 1 || is.na(level) || level <= 0 || level >= 1) {
-    stop("`level` must be one number between 0 and 1.", call. = FALSE)
-  }
+  check_level(level)
   check_whole_number(top, "top")
   scores <- as.matrix(object$scores)
   ends <- apply(scores, 2, quantile, probs = c((1 - level) / 2, (1 + level) / 2), names = FALSE)
