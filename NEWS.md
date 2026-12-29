@@ -2,6 +2,7 @@
 
 * `summary()` and printing a fit now say when the ranking needs a second look: when no pair scored above 0 in some draws, when several pairs tied for first, and when the pair with the highest average score is not the one that ranks first most often. The numbers in the table have not changed.
 * `plot(fit, type = "shape")` asks for a `pair` if no pair scored above 0, instead of drawing the first pair.
+* New function `diagnose_interactions()`. It shows whether the chains agree on the scores of the highest pairs, and how exact the average scores are. It needs the package `posterior`, which is optional.
 * A fit now records what you need to understand it later, in `info`: package versions, the type of outcome, the units of the scores, the number of rows left out, warnings during the fit, and which predictors each score belongs to. Printing a fit shows the units and any problems. Fits saved with version 0.3 can still be used.
 * `fit_interaction()` reports divergent transitions, a sign of sampling problems in models with a term outside `bart()`. `stan4bart` records them but gives no warning.
 

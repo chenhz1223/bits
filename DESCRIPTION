@@ -24,6 +24,7 @@ Imports:
 LinkingTo:
     Rcpp
 Suggests:
+    posterior,
     testthat (>= 3.2.0)
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.2

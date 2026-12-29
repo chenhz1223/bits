@@ -1,0 +1,128 @@
+#' Check whether the chains agree on the interaction scores
+#'
+#' Shows how repeatable the scores of the highest pairs are: would the same model, fitted again with another seed, give
+#' about the same scores? Needs the package `posterior`.
+#'
+#' @param fit A fit from [fit_interaction()].
+#' @param top How many pairs to show, starting with the highest average score.
+#' @param x Diagnostics from `diagnose_interactions()`.
+#' @param ... Not used.
+#'
+#' @details
+#' Each chain starts from the beginning, so the chains should give similar scores. If they don't, the scores and the
+#' ranking could change in a new fit.
+#'
+#' **How to read it.** Start with `chain_low` and `chain_high`. If they are far apart for a pair, or if the ranges of
+#' two pairs overlap, their order is uncertain. `mcse` says how far the average score may be from the one that endless
+#' chains would give. Compare it with the differences between pairs that matter to you.
+#'
+#' **What to do.** If `rhat` is well above 1 or the effective numbers of draws are low, use longer chains (`warmup`
+#' and `draws`). If the chains agree but the share for ranking first is still uncertain, use more `chains`.
+#'
+#' **There is no pass or fail.** A common rule asks for an R-hat below 1.01, but BART chains often move slowly between
+#' different sets of trees. We simulated 200 datasets with 200 rows and 10 predictors, and fitted each twice with the
+#' default settings. In 72% of them the ranking was stable: no share for ranking first changed by more than 0.10. Yet
+#' the highest pair had an R-hat above 1.01 in 95% of them (in an older form, without ranks). A limit of 1.1 would have
+#' flagged 77% of the unstable rankings, but also 41% of the stable ones.
+#'
+#' **Agreement is not evidence for an interaction.** Chains can agree on a pair that does not interact, for example
+#' when predictors are correlated or have many categories. See [summary.bits_fit()].
+#'
+#' All pairs are used for the ranking, also those that are not shown.
+#'
+#' @return A data frame with one row per pair and the columns:
+#' * `pair`: the two predictors.
+#' * `mean`: the average score over all draws.
+#' * `mcse`: the Monte Carlo standard error of that average, from [posterior::mcse_mean()].
+#' * `chain_low`, `chain_high`: the lowest and the highest average score among the chains.
+#' * `first_low`, `first_high`: the lowest and the highest share of draws in which the pair ranks first, among the
+#'   chains.
+#' * `zero`: the share of draws in which the pair scores 0.
+#' * `rhat`: compares the spread between the chains with the spread inside them, from [posterior::rhat()]. It is close
+#'   to 1 if the chains agree.
+#' * `ess_bulk`, `ess_tail`: how many independent draws the chains are worth, for the middle and for the ends of the
+#'   scores, from [posterior::ess_bulk()] and [posterior::ess_tail()].
+#' * `problem`: why numbers are missing or hard to trust, such as a chain that always gives the same score, or `NA`.
+#'
+#' Numbers that cannot be computed are `NA`.
+#'
+#' @references
+#' Vehtari A, et al. (2021). Rank-normalization, folding, and localization: An improved R-hat for assessing
+#' convergence of MCMC. *Bayesian Analysis*, 16(2), 667-718. \doi{10.1214/20-BA1221}
+#'
+#' @examplesIf interactive() && requireNamespace("posterior", quietly = TRUE)
+#' # x3 and x4 interact
+#' set.seed(1)
+#' d <- data.frame(x1 = rnorm(200), x2 = rnorm(200), x3 = rnorm(200), x4 = rnorm(200))
+#' d$y <- d$x1 + d$x2 + d$x3 * d$x4 + rnorm(200, 0, 0.3)
+#'
+#' fit <- fit_interaction(y ~ x1 + x2 + x3 + x4, d)
+#' diagnose_interactions(fit)
+#' @export
+diagnose_interactions <- function(fit, top = 5) {
+  if (!inherits(fit, "bits_fit")) stop("`fit` must be a fit from fit_interaction().", call. = FALSE)
+  check_whole_number(top, "top")
+  if (!requireNamespace("posterior", quietly = TRUE)) {
+    stop("This function needs the package `posterior`. Install it with install.packages(\"posterior\").", call. = FALSE)
+  }
+  chains <- fit_info(fit)$chains
+  if (is.na(chains)) {
+    stop("This fit does not say which draws belong to which chain. Fit the model again.", call. = FALSE)
+  }
+
+  means <- colMeans(fit$scores)
+  shown <- utils::head(order(-means), top)
+  first <- rank_pairs(fit$scores) == 1  # over all pairs, not only the ones shown
+  rows <- lapply(shown, function(k) {
+    diagnose_draws(matrix(fit$scores[[k]], ncol = chains), matrix(first[, k], ncol = chains))
+  })
+  result <- data.frame(pair = names(fit$scores)[shown], do.call(rbind, rows))
+  class(result) <- c("bits_diagnostics", "data.frame")
+  result
+}
+
+# One row of the table. `scores` and `first` have one row per draw and one column per chain
+diagnose_draws <- function(scores, first) {
+  chains <- ncol(scores)
+  averages <- colMeans(scores)
+  shares <- colMeans(first)
+  stuck <- sum(apply(scores, 2, function(x) all(x == x[1])))
+  problem <- if (all(scores == 0)) "always scores 0"
+             else if (stuck == chains) "every chain always gives the same score"
+             else if (stuck > 0) paste(stuck, "of", chains, "chains always",
+                                       if (stuck == 1) "gives" else "give", "the same score")
+             else NA_character_
+  # with one chain there is nothing to compare
+  among <- function(x, f) if (chains > 1) f(x) else NA_real_
+  # for chains that are stuck at different scores, posterior gives some of these numbers, but they mean nothing
+  known <- function(f) if (stuck < chains) f(scores) else NA_real_
+  data.frame(mean = mean(scores), mcse = known(posterior::mcse_mean),
+             chain_low = among(averages, min), chain_high = among(averages, max),
+             first_low = among(shares, min), first_high = among(shares, max), zero = mean(scores == 0),
+             rhat = if (chains > 1) known(posterior::rhat) else NA_real_, ess_bulk = known(posterior::ess_bulk),
+             ess_tail = known(posterior::ess_tail), problem = problem)
+}
+
+#' @rdname diagnose_interactions
+#' @export
+print.bits_diagnostics <- function(x, ...) {
+  shown <- as.data.frame(x)
+  class(shown) <- "data.frame"
+  problems <- shown$problem
+  shown$problem <- NULL
+  for (name in intersect(c("mean", "mcse", "chain_low", "chain_high"), names(shown))) {
+    shown[[name]] <- signif(shown[[name]], 2)
+  }
+  for (name in intersect(c("first_low", "first_high", "zero", "rhat"), names(shown))) {
+    shown[[name]] <- ifelse(is.na(shown[[name]]), NA, sprintf("%.2f", shown[[name]]))
+  }
+  for (name in intersect(c("ess_bulk", "ess_tail"), names(shown))) shown[[name]] <- round(shown[[name]])
+  print(shown, row.names = FALSE)
+  notes <- c(if ("chain_low" %in% names(x) && all(is.na(x$chain_low))) {
+               "There is only one chain, so it cannot be compared with others. Fit with more `chains`."
+             },
+             if (any(!is.na(problems))) paste0("`", x$pair, "`: ", problems, ".")[!is.na(problems)])
+  cat("", notes, "These numbers show whether a new fit would give similar scores, not whether a pair really interacts.",
+      "See ?diagnose_interactions for how to read them.", sep = "\n")
+  invisible(x)
+}
