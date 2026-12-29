@@ -45,6 +45,9 @@ check_input <- function(formula, data, uses_stan4bart) {
   if (!is.numeric(data[[outcome]]) && !is.logical(data[[outcome]])) {
     stop("The outcome must be numeric. Code a yes/no outcome as 0 and 1.", call. = FALSE)
   }
+  if (length(unique(stats::na.omit(data[[outcome]]))) < 2) {
+    stop("The outcome must have at least two different values.", call. = FALSE)
+  }
 
   # the predictors to score: those inside bart(), or all of them if there is no bart()
   scored <- formula
@@ -74,6 +77,13 @@ check_whole_number <- function(value, name, smallest = 1) {
   if (!is.numeric(value) || length(value) != 1 || !is.finite(value) || value != round(value) ||
       value < smallest || value > .Machine$integer.max) {
     stop("`", name, "` must be one whole number, ", smallest, " or higher.", call. = FALSE)
+  }
+}
+
+# stop early if a setting of the tree prior is not one number above 0, and below `below`
+check_positive <- function(value, name, below = Inf) {
+  if (!is.numeric(value) || length(value) != 1 || !is.finite(value) || value <= 0 || value >= below) {
+    stop("`", name, "` must be one number above 0", if (is.finite(below)) paste(" and below", below), ".", call. = FALSE)
   }
 }
 
@@ -231,7 +241,6 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
   # text becomes a factor, so that dbarts and find_predictors() see the same categories even if some rows are left out
   text <- vapply(data, is.character, logical(1))
   data[text] <- lapply(data[text], as.factor)
-  formula_tmp <- paste0(as.character(formula)[2], as.character(formula)[1],as.character(formula)[3])
   # stan4bart needs a term outside bart(), such as (1 | group). If there is none, use bart2 instead
   term_labels <- attr(terms(formula, data = data), "term.labels")
   in_bart <- grepl("^bart\\(", term_labels)
@@ -248,12 +257,13 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
                         keepTrainingFits = FALSE)  # the predictions are not used, and take much memory
   }
   else{
-      eval(parse(text = paste0("bart_model <- stan4bart(formula=", formula_tmp, ",data,",
-                           "chains = ", chains, ", iter = ", warmup + draws, ", warmup = ", warmup,
-                           ", cores = ", cores, ", seed = ", seed, ", verbose = 1, ",
-                           "bart_args= list(power=", power, ",base=", base, ",n.trees=",n_trees, 
-                           ",keepTrees=T",
-                           "))")))
+    # stan4bart reads the formula from its own call, so the call must hold the formula itself and not its name here.
+    # do.call() does that. `data` stays a name, because the whole table would otherwise become part of the call
+    bart_model <- do.call(stan4bart, list(formula = formula, data = quote(data), chains = chains,
+                                          iter = warmup + draws, warmup = warmup, cores = cores, seed = seed,
+                                          verbose = 1,
+                                          bart_args = list(power = power, base = base, n.trees = n_trees,
+                                                           keepTrees = TRUE)))
   }
   kept <- keep_model(bart_model)
   predictors <- find_predictors(kept$X, data)

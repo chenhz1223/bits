@@ -64,7 +64,7 @@ test_that("warnings are kept and still shown", {
          predictors = list(a = list(columns = 1), b = list(columns = 2)),
          info = list(units = "units of `y`", rows_left_out = 0, divergent = 3))
   })
-  expect_warning(fit <- fit_interaction(y ~ a + b, NULL), "something odd")
+  expect_warning(fit <- fit_interaction(y ~ a + b, data.frame()), "something odd")
   expect_equal(fit$info$warnings, "something odd")
   expect_output(print(fit), "Warnings during the fit: 1.", fixed = TRUE)
   expect_output(print(fit), "(divergent transitions) in 3 of 2 draws", fixed = TRUE)

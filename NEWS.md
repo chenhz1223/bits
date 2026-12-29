@@ -6,6 +6,8 @@
 * New function `compare_pairs()`. It shows how much higher one pair scores than another, and in how many posterior draws. The difference is taken within each draw, which overlapping intervals in a plot cannot show.
 * A fit now records what you need to understand it later, in `info`: package versions, the type of outcome, the units of the scores, the number of rows left out, warnings during the fit, and which predictors each score belongs to. Printing a fit shows the units and any problems. Fits saved with version 0.3 can still be used.
 * `fit_interaction()` reports divergent transitions, a sign of sampling problems in models with a term outside `bart()`. `stan4bart` records them but gives no warning.
+* Wrong settings now stop with a clear message before the model is fitted: `power`, `base` and `n_trees`, a formula without an outcome, `data` that is not a data frame, and an outcome with only one value. Before, `n_trees = 1.5` was accepted without a message, and so were two values for `power` in models with groups.
+* Models with a term outside `bart()` can now use a function that you defined inside another function, such as `y ~ my_function(x1) + bart(x2 + x3)`. The scores have not changed.
 
 # bits 0.3.0
 

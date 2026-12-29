@@ -57,6 +57,13 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
                             chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42,
                             categories = c("together", "separate")) {
   categories <- match.arg(categories)
+  if (!inherits(formula, "formula") || length(formula) != 3) {
+    stop("`formula` must be a formula with an outcome, such as y ~ x1 + x2.", call. = FALSE)
+  }
+  if (!is.data.frame(data)) stop("`data` must be a data frame.", call. = FALSE)
+  check_positive(power, "power")
+  check_positive(base, "base", below = 1)
+  check_whole_number(n_trees, "n_trees")
   check_whole_number(chains, "chains")
   check_whole_number(warmup, "warmup")
   check_whole_number(draws, "draws")

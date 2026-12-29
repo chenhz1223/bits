@@ -47,6 +47,31 @@ test_that("input that works is not blocked", {
   expect_equal(ran(y ~ x2 + x3, transform(d, y = y > 0)), 4000)    # TRUE/FALSE outcome
 })
 
-test_that("a formula given as text stops with an error", {
-  expect_error(scores("y ~ x1 + x2", sim_data()))
+test_that("a formula or data of the wrong kind gives a clear error", {
+  expect_error(scores("y ~ x1 + x2", sim_data()), "`formula` must be a formula with an outcome", fixed = TRUE)
+  expect_error(scores(~ x1 + x2, sim_data()), "`formula` must be a formula with an outcome", fixed = TRUE)
+  expect_error(scores(y ~ x1 + x2, as.matrix(sim_data()[1:4])), "`data` must be a data frame", fixed = TRUE)
+})
+
+test_that("an outcome with only one value gives a clear error", {
+  d <- sim_data()
+  for (y in list(1, NA_real_, c(2, NA))) {
+    d$y <- rep(y, length.out = nrow(d))
+    expect_error(scores(y ~ x1 + x2, d), "at least two different values")
+    expect_error(scores(y ~ bart(x1 + x2) + (1 | g), d), "at least two different values")
+  }
+  expect_error(scores(y ~ x1 + x2, d[0, ]), "at least two different values")
+})
+
+test_that("a model with groups can use a function defined next to the formula", {
+  skip_on_cran()
+  run <- function(cores) {
+    double <- function(x) 2 * x
+    d <- sim_data(group_sd = 1)
+    capture.output(r <- calc.interaction(y ~ double(x4) + bart(x1 + x2) + (1 | g), d, n_trees = 3, chains = 2,
+                                         warmup = 50, draws = 30, cores = cores))
+    r
+  }
+  expect_equal(nrow(run(1)), 60)
+  expect_equal(nrow(run(2)), 60)
 })

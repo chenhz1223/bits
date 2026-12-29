@@ -73,8 +73,22 @@ test_that("one core also leaves the user's random numbers alone", {
   }
 })
 
+test_that("wrong settings of the trees are refused before the fit", {
+  local_mocked_bindings(fit_bart = function(...) stop("it started to fit"))
+  bad <- list(power = 0, power = -1, power = Inf, power = c(1, 2), power = "2", power = NA_real_,
+              base = 0, base = 1, base = 1.5, base = NULL)
+  for (k in seq_along(bad)) {
+    message <- paste0("`", names(bad)[k], "` must be one number above 0")
+    expect_error(do.call(fit_interaction, c(list(plain, sim_data()), bad[k])), message, fixed = TRUE)
+  }
+  expect_error(fit_interaction(plain, sim_data(), base = 1), "and below 1.", fixed = TRUE)
+  # unusual but possible
+  expect_error(fit_interaction(plain, sim_data(), power = 1000, base = 0.01, n_trees = 1), "it started to fit")
+})
+
 test_that("settings that are not whole numbers are refused", {
-  bad <- list(chains = 0, chains = 1.5, warmup = 0, draws = NA, draws = c(10, 20), cores = "2", seed = -1, seed = Inf)
+  bad <- list(n_trees = 0, n_trees = 1.5, chains = 0, chains = 1.5, warmup = 0, draws = NA, draws = c(10, 20),
+              cores = "2", seed = -1, seed = Inf)
   for (k in seq_along(bad)) {
     call <- c(list(plain, sim_data()), bad[k])
     expect_error(do.call(fit_interaction, call), paste0("`", names(bad)[k], "` must be one whole number"), fixed = TRUE)
