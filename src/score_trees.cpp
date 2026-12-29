@@ -3,6 +3,7 @@
 #include <Rcpp.h>
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <vector>
 
 // The table X has one or more columns per predictor: a categorical predictor with more than two categories has one
@@ -57,11 +58,16 @@ void add_split(Path& path, int column, int predictor, double share, double above
   path.conditions.push_back({column, static_cast<int>(place), above, up_to});
 }
 
-// Collects the leaves below `node`. Returns the position of the first node after this branch
-int collect_leaves(const Nodes& nodes, int node, int end, const Path& path, std::vector<Leaf>& leaves) {
+// Calls `visit` for each leaf below `node`, from left to right. `work` has one path per depth, which is used again for
+// every branch, so that memory is not requested each time. It is a deque because its elements stay in place when it
+// grows. Returns the position of the first node after this branch
+template <typename Visit>
+int visit_leaves(const Nodes& nodes, int node, int end, std::deque<Leaf>& work, size_t depth, const Visit& visit) {
   if (node >= end) Rcpp::stop("A tree is incomplete: a branch has no leaf.");
+  Leaf& here = work[depth];
   if (nodes.var[node] < 1) {
-    leaves.push_back({nodes.value[node], path});
+    here.value = nodes.value[node];
+    visit(here);
     return node + 1;
   }
   const int column = nodes.var[node] - 1;
@@ -70,14 +76,16 @@ int collect_leaves(const Nodes& nodes, int node, int end, const Path& path, std:
 
   const int left = node + 1;
   if (left >= end) Rcpp::stop("A tree is incomplete: a split has no branches.");
-  Path left_path = path;
-  add_split(left_path, column, predictor, nodes.n[left] / nodes.n[node], R_NegInf, split);
-  const int right = collect_leaves(nodes, left, end, left_path, leaves);
+  if (work.size() == depth + 1) work.emplace_back();
+  Path& child = work[depth + 1].path;
+  child = here.path;
+  add_split(child, column, predictor, nodes.n[left] / nodes.n[node], R_NegInf, split);
+  const int right = visit_leaves(nodes, left, end, work, depth + 1, visit);
 
   if (right >= end) Rcpp::stop("A tree is incomplete: a split has no right branch.");
-  Path right_path = path;
-  add_split(right_path, column, predictor, nodes.n[right] / nodes.n[node], split, R_PosInf);
-  return collect_leaves(nodes, right, end, right_path, leaves);
+  child = here.path;
+  add_split(child, column, predictor, nodes.n[right] / nodes.n[node], split, R_PosInf);
+  return visit_leaves(nodes, right, end, work, depth + 1, visit);
 }
 
 // The signed interaction value of predictors i and j on the path to a leaf, for a row that passes the splits of each
@@ -151,6 +159,27 @@ void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, DrawValues& draw_v
   }
   const size_t rows = X.nrow();
 
+  // A shortcut for the most common path with an interaction: two predictors with one condition each. There are no other
+  // predictors to sum over, so the value is simple enough to compute for every row. The multiplications are in the same
+  // order as in pair_value(), so that the scores stay exactly the same
+  if (m == 2 && leaf.path.conditions.size() == 2) {
+    const Condition& a = leaf.path.conditions[0];
+    const Condition& b = leaf.path.conditions[1];
+    const double* x = &X(0, a.column);
+    const double* y = &X(0, b.column);
+    const double share_a = path[0].share, share_b = path[1].share, half = 0.5 * leaf.value;
+    double* values = draw_values.column(std::min(path[0].predictor, path[1].predictor) +
+                                        draw_values.n_predictors * std::max(path[0].predictor, path[1].predictor));
+    for (size_t row = 0; row < rows; row++) {
+      const double passes_a = ((x[row] > a.above) & (x[row] <= a.up_to)) ? 1.0 : 0.0;
+      const double passes_b = ((y[row] > b.above) & (y[row] <= b.up_to)) ? 1.0 : 0.0;
+      // on its own line, because some compilers would otherwise join it with the addition, which rounds differently
+      const double value = half * ((passes_a - share_a) * (passes_b - share_b));
+      values[row] += value;
+    }
+    return;
+  }
+
   // SHAP's weight for a subset of size s of the other m - 2 predictors: s! (m - s - 2)! / (m - 1)!
   std::vector<double> weight(m - 1);
   weight[0] = 1.0 / (m - 1);
@@ -197,7 +226,7 @@ void for_each_draw(const Rcpp::IntegerVector& draw, const Nodes& nodes, const Rc
                    size_t n_predictors, int only, Use use) {
   const int n_nodes = draw.size();
   DrawValues draw_values(X.nrow(), n_predictors, only);
-  std::vector<Leaf> leaves;
+  std::deque<Leaf> work(1);
 
   int node = 0;
   while (node < n_nodes) {
@@ -208,9 +237,19 @@ void for_each_draw(const Rcpp::IntegerVector& draw, const Nodes& nodes, const Rc
 
     draw_values.clear();
     while (node < end) {
-      leaves.clear();
-      node = collect_leaves(nodes, node, end, {}, leaves);
-      for (const Leaf& leaf : leaves) add_leaf(leaf, X, draw_values);
+      // Trees without a split or with one split cannot hold an interaction, so skip them. Incomplete trees go on to
+      // visit_leaves(), which stops with an error
+      if (nodes.var[node] < 1) {
+        ++node;
+        continue;
+      }
+      if (end - node >= 3 && nodes.var[node + 1] < 1 && nodes.var[node + 2] < 1) {
+        node += 3;
+        continue;
+      }
+      node = visit_leaves(nodes, node, end, work, 0, [&](const Leaf& leaf) {
+        add_leaf(leaf, X, draw_values);
+      });
     }
     use(d - 1, draw_values);
   }
@@ -269,15 +308,14 @@ Rcpp::List describe_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var,
   std::vector<int> splits;
   Rcpp::IntegerMatrix trees(p, p), draws(p, p);  // start at 0
   std::vector<int> last_tree(p * p, -1), last_draw(p * p, -1);  // so that each tree and draw counts once
-  std::vector<Leaf> leaves;
+  std::deque<Leaf> work(1);
 
   int node = 0;
   while (node < n_nodes) {
     const int tree = splits.size(), d = draw[node];
-    leaves.clear();
-    node = collect_leaves(nodes, node, n_nodes, {}, leaves);
-    splits.push_back(leaves.size() - 1);
-    for (const Leaf& leaf : leaves) {
+    int n_leaves = 0;
+    node = visit_leaves(nodes, node, n_nodes, work, 0, [&](const Leaf& leaf) {
+      ++n_leaves;
       for (const PathPredictor& a : leaf.path.predictors) {
         for (const PathPredictor& b : leaf.path.predictors) {
           const int cell = a.predictor + p * b.predictor;
@@ -287,7 +325,8 @@ Rcpp::List describe_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var,
           last_draw[cell] = d;
         }
       }
-    }
+    });
+    splits.push_back(n_leaves - 1);
   }
   return Rcpp::List::create(Rcpp::Named("splits") = Rcpp::wrap(splits), Rcpp::Named("trees") = trees,
                             Rcpp::Named("draws") = draws);

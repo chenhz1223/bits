@@ -83,6 +83,10 @@ test_that("the order of the columns does not change the ranking", {
   set.seed(1)
   scores <- matrix(sample(0:3, 200, TRUE), 40, dimnames = list(NULL, letters[1:5]))
   expect_equal(rank_pairs(scores[, 5:1]), rank_pairs(scores)[, 5:1])
+  # the same as ranking one draw at a time
+  slow <- t(apply(-scores, 1, rank, ties.method = "min"))
+  slow[scores == 0] <- Inf
+  expect_equal(rank_pairs(scores), slow, ignore_attr = TRUE)
 })
 
 test_that("the printed table says when a draw has no winner or several", {

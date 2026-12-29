@@ -146,10 +146,18 @@ many_categories <- function(predictors, pairs, all_pairs) {
 # with the same score share the better place, and a score of 0 never gets a place, so it is Inf. The scripts in
 # simulation/ use this function too
 rank_pairs <- function(scores) {
-  scores <- as.matrix(scores)
-  place <- matrix(apply(-scores, 1, rank, ties.method = "min"), nrow(scores), byrow = TRUE,
-                  dimnames = list(NULL, colnames(scores)))
-  place[scores == 0] <- Inf
+  values <- t(as.matrix(scores))  # pairs x draws, so that the pairs of a draw are next to each other
+  # sort all draws at once, which is much faster than calling rank() for each draw
+  sorted <- order(col(values), -values, method = "radix")
+  position <- rep(seq_len(nrow(values)), ncol(values))
+  ordered <- values[sorted]
+  tied <- position > 1 & ordered == c(NA, ordered[-length(ordered)])
+  best <- cummax(ifelse(tied, 0L, seq_along(sorted)))  # where each group of tied pairs starts
+  place <- values
+  place[sorted] <- position[best]
+  place[values == 0] <- Inf
+  place <- t(place)
+  rownames(place) <- NULL
   place
 }
 

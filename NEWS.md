@@ -14,6 +14,7 @@
 * If a fit from version 0.3 does not say which draws belong to which chain, `first_se` is now missing instead of possibly wrong.
 * Printing a fit explains what `first_se` means, and when to use longer chains or more chains.
 * Plots and printed fits call their intervals posterior intervals, because in our simulations they often missed the true score.
+* Scoring and `summary()` are faster. The scores and ranks are exactly the same.
 
 # bits 0.3.0
 
