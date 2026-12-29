@@ -48,8 +48,9 @@ tree_summary <- function(fit) {
   split_on <- factor(predictor[fit$trees$var[fit$trees$var > 0]], levels = seq_along(names))
   used <- data.frame(predictor = names, splits = as.vector(table(split_on)) / max(1, length(split_on)),
                      trees = diag(counts$trees) / n_trees)
-  place <- which(lower.tri(counts$trees), arr.ind = TRUE)  # the pairs, in the order of the score columns
-  pairs <- data.frame(pair = names(fit$scores), trees = counts$trees[place] / n_draws,
+  numbers <- pair_table(names)
+  place <- cbind(numbers$first, numbers$second)
+  pairs <- data.frame(pair = numbers$pair, trees = counts$trees[place] / n_draws,
                       draws = counts$draws[place] / n_draws)
   used <- used[order(-used$splits), ]
   pairs <- pairs[order(-pairs$trees), ]

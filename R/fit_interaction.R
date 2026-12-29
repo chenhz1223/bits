@@ -19,6 +19,23 @@
 #' * `scale`: for each chain, the number that turns a value from the trees into the units of the outcome.
 #' * `formula`: the model formula, as text.
 #' * `settings`: the settings used, from `power` to `categories`.
+#' * `info`: what you need to understand a saved fit later. Fits saved with version 0.3 can still be used, but do not
+#'   have it. It is a list with:
+#'     * `versions`: the versions of R, `bits` and the packages that fitted the model.
+#'     * `package`: the package that fitted the model, `"dbarts"` or `"stan4bart"`.
+#'     * `outcome`, `outcome_type`, `link`: the name of the outcome, whether it is `"numeric"` or `"yes/no"`, and the
+#'       scale the model works on.
+#'     * `units`: the units of the scores.
+#'     * `rows_left_out`: how many rows were dropped because of missing values.
+#'     * `divergent`: for models from `stan4bart`, the number of kept draws in which the sampler for the terms
+#'       outside `bart()` had problems, called divergent transitions. `NA` for `dbarts`, which has no such check.
+#'     * `warnings`: the warnings shown while the model was fitted.
+#'     * `chains`, `draws`: the number of chains, and of draws in each. The draws in `scores` and `trees` are ordered
+#'       by chain.
+#'     * `method`: how the scores were computed.
+#'     * `variables`: like `predictors`, but always with one element per variable in your data, also with
+#'       `categories = "separate"`.
+#'     * `pairs`: for each column of `scores`, its name and the numbers of the two predictors in `predictors`.
 #'
 #' @seealso [summary.bits_fit()] for the ranking table, [plot.bits_fit()] for plots, and
 #'   [tree_summary()] for a look at the trees.
@@ -45,15 +62,23 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
   check_whole_number(draws, "draws")
   check_whole_number(cores, "cores")
   check_whole_number(seed, "seed", smallest = 0)
-  kept <- fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed)
+  warnings <- character()
+  kept <- withCallingHandlers(
+    fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed),
+    warning = function(w) warnings <<- c(warnings, conditionMessage(w)))  # keep a copy. The user still sees them
   predictors <- if (categories == "together") kept$predictors else separate_predictors(kept$X)
   if (length(predictors) < 2) stop("Interactions need at least 2 predictors inside bart().", call. = FALSE)
-  structure(list(scores = score_pairs(kept$trees, kept$X, kept$scale, predictors),
+  scores <- score_pairs(kept$trees, kept$X, kept$scale, predictors)
+  info <- c(kept$info, list(warnings = warnings, chains = length(kept$scale),
+                            draws = nrow(scores) / length(kept$scale), method = "path-dependent SHAP",
+                            variables = kept$predictors, pairs = pair_table(names(predictors))))
+  structure(list(scores = scores,
                  trees = kept$trees, X = kept$X, predictors = predictors, scale = kept$scale,
                  # as text, because a formula also carries the variables around it, which would be saved with the fit
                  formula = paste(trimws(deparse(formula)), collapse = " "),
                  settings = list(power = power, base = base, n_trees = n_trees, chains = chains, warmup = warmup,
-                                 draws = draws, cores = cores, seed = seed, categories = categories)),
+                                 draws = draws, cores = cores, seed = seed, categories = categories),
+                 info = info),
             class = "bits_fit")
 }
 
@@ -65,7 +90,8 @@ print.bits_fit <- function(x, ...) {
   cat("BART model with interaction scores\n",
       x$formula, "\n",
       nrow(x$X), " rows, ", length(x$predictors), " scored predictors, ",
-      n_chains, if (n_chains == 1) " chain with " else " chains with ", nrow(x$scores) / n_chains, " draws each\n\n",
+      n_chains, if (n_chains == 1) " chain with " else " chains with ", nrow(x$scores) / n_chains, " draws each\n",
+      paste0(info_lines(fit_info(x)), "\n"), "\n",
       "Highest ", nrow(shown), " of ", nrow(pairs), " pairs, with 95% intervals. ",
       "`first` and `top3` are shares of the draws:\n", sep = "")
   print(shown, digits = 2, row.names = FALSE)

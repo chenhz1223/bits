@@ -252,7 +252,7 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
   predictors <- find_predictors(kept$X, data)
   names(predictors) <- restore_names(names(predictors), simplified$original)
   colnames(kept$X) <- restore_names(colnames(kept$X), simplified$original)
-  c(kept, list(predictors = predictors))
+  c(kept, list(predictors = predictors, info = describe_model(bart_model, user_formula, user_data)))
 }
 
 # Which columns of BART's table belong to which predictor: a list with one element per predictor, holding its column
@@ -315,10 +315,17 @@ score_pairs <- function(trees, X, scale, predictors, separator = " : ") {
   # rows are draws, and each draw uses the factor of its chain
   scores <- scores * rep(scale, each = nrow(scores) / length(scale))
 
-  # one column per pair: x2 : x1, x3 : x1, ..., x3 : x2, ...
-  p <- length(predictors)
-  pairs <- which(lower.tri(diag(p)), arr.ind = TRUE)
-  result <- lapply(seq_len(nrow(pairs)), function(k) scores[, pairs[k, "row"], pairs[k, "col"]])
-  names(result) <- paste0(names(predictors)[pairs[, "row"]], separator, names(predictors)[pairs[, "col"]])
+  pairs <- pair_table(names(predictors), separator)
+  result <- lapply(seq_len(nrow(pairs)), function(k) scores[, pairs$first[k], pairs$second[k]])
+  names(result) <- pairs$pair
   as.data.frame(result, optional = TRUE)
+}
+
+# The pairs in the order of the score columns: x2 : x1, x3 : x1, ..., x3 : x2, ... `first` and `second` are the numbers
+# of the two predictors. Use them to find a pair, because a name can itself contain " : "
+pair_table <- function(names, separator = " : ") {
+  place <- which(lower.tri(diag(length(names))), arr.ind = TRUE)
+  first <- unname(place[, "row"])
+  second <- unname(place[, "col"])
+  data.frame(pair = paste0(names[first], separator, names[second]), first = first, second = second)
 }

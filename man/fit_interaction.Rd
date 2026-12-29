@@ -56,6 +56,25 @@ An object of class \code{bits_fit}, a list with:
 \item \code{scale}: for each chain, the number that turns a value from the trees into the units of the outcome.
 \item \code{formula}: the model formula, as text.
 \item \code{settings}: the settings used, from \code{power} to \code{categories}.
+\item \code{info}: what you need to understand a saved fit later. Fits saved with version 0.3 can still be used, but do not
+have it. It is a list with:
+\itemize{
+\item \code{versions}: the versions of R, \code{bits} and the packages that fitted the model.
+\item \code{package}: the package that fitted the model, \code{"dbarts"} or \code{"stan4bart"}.
+\item \code{outcome}, \code{outcome_type}, \code{link}: the name of the outcome, whether it is \code{"numeric"} or \code{"yes/no"}, and the
+scale the model works on.
+\item \code{units}: the units of the scores.
+\item \code{rows_left_out}: how many rows were dropped because of missing values.
+\item \code{divergent}: for models from \code{stan4bart}, the number of kept draws in which the sampler for the terms
+outside \code{bart()} had problems, called divergent transitions. \code{NA} for \code{dbarts}, which has no such check.
+\item \code{warnings}: the warnings shown while the model was fitted.
+\item \code{chains}, \code{draws}: the number of chains, and of draws in each. The draws in \code{scores} and \code{trees} are ordered
+by chain.
+\item \code{method}: how the scores were computed.
+\item \code{variables}: like \code{predictors}, but always with one element per variable in your data, also with
+\code{categories = "separate"}.
+\item \code{pairs}: for each column of \code{scores}, its name and the numbers of the two predictors in \code{predictors}.
+}
 }
 }
 \description{

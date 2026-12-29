@@ -62,7 +62,7 @@ plot.bits_fit <- function(x, type = c("strength", "heatmap", "shape"), pairs = 1
   ranking <- summary(x, level = level)
   switch(type,
          strength = plot_strength(ranking, pairs, level),
-         heatmap = plot_heatmap(ranking, names(x$predictors)),
+         heatmap = plot_heatmap(colMeans(x$scores), names(x$predictors)),
          shape = plot_shape(x, if (is.null(pair)) highest_pair(x) else pair, level))
 }
 
@@ -80,10 +80,9 @@ plot_strength <- function(ranking, pairs, level) {
 }
 
 # the average score of every pair, with the predictors in the order of the model
-plot_heatmap <- function(ranking, predictors) {
-  place <- which(lower.tri(diag(length(predictors))), arr.ind = TRUE)
-  cells <- data.frame(row = predictors[place[, "row"]], column = predictors[place[, "col"]])
-  cells$mean <- ranking$mean[match(paste(cells$row, cells$column, sep = " : "), ranking$pair)]
+plot_heatmap <- function(means, predictors) {
+  pairs <- pair_table(predictors)
+  cells <- data.frame(row = predictors[pairs$first], column = predictors[pairs$second], mean = unname(means))
   cells$row <- factor(cells$row, levels = rev(predictors[-1]))
   cells$column <- factor(cells$column, levels = predictors[-length(predictors)])
   ggplot2::ggplot(cells, ggplot2::aes(x = .data$column, y = .data$row, fill = .data$mean)) +
@@ -101,9 +100,8 @@ highest_pair <- function(fit) {
   if (all(fit$scores == 0)) {
     stop("No positive pair scores, so there is no highest pair to draw. Name two predictors in `pair`.", call. = FALSE)
   }
-  # the pairs, in the order of the score columns
-  place <- which(lower.tri(diag(length(fit$predictors))), arr.ind = TRUE)
-  pair <- rev(place[which.max(colMeans(fit$scores)), ])
+  highest <- pair_table(names(fit$predictors))[which.max(colMeans(fit$scores)), ]
+  pair <- c(highest$second, highest$first)
   # the second one sets the color, so it should not be the one with many categories
   if (length(fit$predictors[[pair[2]]]$categories) > length(category_colors)) pair <- rev(pair)
   names(fit$predictors)[pair]
