@@ -18,11 +18,17 @@
 #' pair still ranked first in 57% of the draws, with a small score. The share also tends to be higher
 #' when there are fewer pairs, so look at the size of the score as well.
 #'
+#' A higher share is still a good sign if there is an interaction. We simulated 600 datasets with one real
+#' interaction, 200 rows and 4, 10 or 20 predictors. The highest share tended to be larger when it belonged to
+#' the real pair than when it belonged to a wrong one: in 78% to 81% of comparisons.
+#'
 #' **Categorical predictors with more than two categories tend to rank too high.** BART gets one column per
-#' category and splits on such a predictor more often, even if it has no effect. We simulated 80 datasets
-#' without any interaction, with 200 rows and 4 predictors, one of them with 3 or 6 categories. The highest pair
-#' included that predictor in 79 of them, although only half of the pairs did. Its scores were small, so
-#' look at the size of the score and not only at the rank.
+#' category and splits on such a predictor more often, even if it has no effect. We simulated 300 datasets
+#' without any interaction, with 200 rows. The highest pair included a predictor with 6 categories in 96%, 88%
+#' and 86% of the datasets with 4, 10 and 20 predictors, although only 50%, 20% and 19% of the pairs did. So
+#' look at the size of the score and not only at the rank. We also tried to correct the ranking by comparing
+#' the scores with those from shuffled data. This caused many false alarms or missed most real interactions
+#' with 10 or 20 predictors, so `bits` does not do it.
 #'
 #' A pair with a score of 0 in a draw does not count as first or in the top there. The column `first`
 #' can therefore add up to less than 1.
