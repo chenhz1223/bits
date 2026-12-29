@@ -108,8 +108,10 @@ compare_rankings <- function(fit1, fit2, top = 3) {
 
 # The place of each average score, 1 for the highest. Nearly equal averages share the better place, as in leaders()
 mean_place <- function(means) {
-  place <- vapply(means, function(value) 1L + sum(means * (1 - 1e-12) > value), 0L)
+  # findInterval() counts the averages that are not clearly higher. Sorting once is much faster than comparing all pairs
+  place <- length(means) + 1L - findInterval(means, sort(means * (1 - 1e-12)))
   place[means == 0] <- NA
+  names(place) <- names(means)
   place
 }
 

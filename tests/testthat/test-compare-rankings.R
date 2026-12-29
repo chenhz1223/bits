@@ -177,3 +177,22 @@ test_that("it agrees with summary() on real fits, also from version 0.3.0", {
   old <- readRDS(test_path("fixtures", "fit_v0.3.0.rds"))$fit
   expect_output(print(compare_rankings(old, old)), "With the same seed", fixed = TRUE)
 })
+
+test_that("places are the same as when every average is compared with every other", {
+  slow_place <- function(means) {
+    place <- vapply(means, function(value) 1L + sum(means * (1 - 1e-12) > value), 0L)
+    place[means == 0] <- NA
+    place
+  }
+  set.seed(1)
+  for (i in 1:200) {
+    means <- 10^runif(1, -8, 3) * abs(rnorm(sample(50, 1)))
+    # copies that are equal, nearly equal or just clearly different, and some zeros
+    copied <- sample(length(means), sample(length(means), 1))
+    factors <- 1 + sample(c(0, 1e-13, 9e-13, 1.1e-12, -1e-12), length(copied), replace = TRUE)
+    means[copied] <- sample(means, length(copied), replace = TRUE) * factors
+    if (i %% 2 == 0) means[sample(length(means), 1)] <- 0
+    expect_identical(mean_place(means), slow_place(means))
+  }
+  expect_identical(mean_place(c(a = 2, b = 0, c = 3)), c(a = 2L, b = NA, c = 1L))
+})
