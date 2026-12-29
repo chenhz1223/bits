@@ -24,6 +24,16 @@ test_that("C++ agrees with the slow checker on trees much deeper than BART's", {
   slow <- slow_scores(trees, X)
   expect_gt(largest_gap(slow, 0 * slow), 0.1)
   expect_lt(largest_gap(score_trees(trees, X), slow), 1e-10)
+  # with fewer rows than patterns of passed and failed splits, C++ computes each row by itself
+  expect_lt(largest_gap(score_trees(trees, X[1:3, ]), slow_scores(trees, X[1:3, ])), 1e-10)
+})
+
+test_that("the values of one pair give the same scores as all pairs together", {
+  set.seed(2)
+  X <- matrix(rnorm(30 * 5), 30)
+  trees <- cbind(posterior_sample = 1, tree = 1, random_tree(4, p = 5, n = 1e6))
+  all <- score_trees(trees, X)
+  for (a in 2:5) for (b in 1:(a - 1)) expect_equal(mean(abs(pair_values(trees, X, c(a, b)))), all[1, a, b])
 })
 
 test_that("the order of the trees does not matter", {

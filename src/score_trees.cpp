@@ -80,11 +80,75 @@ int collect_leaves(const Nodes& nodes, int node, int end, const Path& path, std:
   return collect_leaves(nodes, right, end, right_path, leaves);
 }
 
-// Adds one leaf's signed interaction values to `signed_values`: rows x predictors x predictors
-void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, size_t n_predictors, std::vector<double>& signed_values) {
+// The signed interaction value of predictors i and j on the path to a leaf, for a row that passes the splits of each
+// predictor (1) or not (0), as given in `passes`. `subset_sum` is working space
+double pair_value(const Leaf& leaf, const std::vector<double>& passes, const std::vector<double>& weight, int i, int j,
+                  std::vector<double>& subset_sum) {
+  const std::vector<PathPredictor>& path = leaf.path.predictors;
+  const int m = path.size();
+  // Bring in the other predictors one at a time. Each is either in the subset (factor o) or not (factor z)
+  std::fill(subset_sum.begin(), subset_sum.end(), 0.0);
+  subset_sum[0] = 1.0;
+  int others = 0;
+  for (int k = 0; k < m; k++) {
+    if (k == i || k == j) continue;
+    others++;
+    for (int s = others; s > 0; s--) {
+      subset_sum[s] = subset_sum[s] * path[k].share + subset_sum[s - 1] * passes[k];
+    }
+    subset_sum[0] *= path[k].share;
+  }
+  double weighted = 0.0;
+  for (int s = 0; s <= m - 2; s++) weighted += weight[s] * subset_sum[s];
+
+  const double joint = (passes[i] - path[i].share) * (passes[j] - path[j].share);
+  return 0.5 * leaf.value * joint * weighted;
+}
+
+// The signed values of one draw: rows x pairs of predictors. A draw's trees combine only some of the pairs, so
+// `used` lists the ones with values, and only those need to be cleared and added up
+struct DrawValues {
+  size_t rows, n_predictors;
+  int only;                    // the one pair to compute, or -1 for all pairs
+  std::vector<double> values;  // rows x predictors x predictors
+  std::vector<int> used;
+  std::vector<char> is_used;
+
+  DrawValues(size_t rows, size_t p, int only)
+      : rows(rows), n_predictors(p), only(only), values(rows * p * p), is_used(p * p) {}
+
+  void clear() {
+    for (int pair : used) {
+      std::fill_n(values.begin() + rows * pair, rows, 0.0);
+      is_used[pair] = 0;
+    }
+    used.clear();
+  }
+  double* column(int pair) {
+    if (!is_used[pair]) {
+      is_used[pair] = 1;
+      used.push_back(pair);
+    }
+    return &values[rows * pair];
+  }
+};
+
+// Adds one leaf's signed interaction values to `draw_values`.
+// The value depends only on which predictors' splits a row passes. A path with m predictors has 2^m such patterns,
+// usually far fewer than there are rows, so each pattern is computed once and looked up for every row
+void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, DrawValues& draw_values) {
   const std::vector<PathPredictor>& path = leaf.path.predictors;
   const int m = path.size();
   if (m < 2) return;  // one predictor cannot interact
+  if (m > 31) Rcpp::stop("A path to a leaf uses more than 31 predictors.");
+  if (draw_values.only >= 0) {  // skip leaves without the one pair
+    int found = 0;
+    for (const PathPredictor& k : path) {
+      found += k.predictor == draw_values.only % int(draw_values.n_predictors) ||
+               k.predictor == draw_values.only / int(draw_values.n_predictors);
+    }
+    if (found < 2) return;
+  }
   const size_t rows = X.nrow();
 
   // SHAP's weight for a subset of size s of the other m - 2 predictors: s! (m - s - 2)! / (m - 1)!
@@ -92,48 +156,47 @@ void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, size_t n_predictor
   weight[0] = 1.0 / (m - 1);
   for (int s = 0; s < m - 2; s++) weight[s + 1] = weight[s] * (s + 1) / (m - 2 - s);
 
-  std::vector<double> passes(m);           // o: 1 if this row passes the predictor's splits, 0 if not
-  std::vector<double> subset_sum(m - 1);   // for each size s, the sum over subsets of that size
+  // The pattern of each row: bit k is 1 if the row fails a split of predictor k
+  std::vector<unsigned> pattern(rows, 0);
+  for (const Condition& c : leaf.path.conditions) {
+    const double* x = &X(0, c.column);
+    const unsigned bit = 1u << c.place;
+    // `&` instead of `&&`, because it avoids a jump in the code that the processor often guesses wrong
+    for (size_t row = 0; row < rows; row++) pattern[row] |= bit * !((x[row] > c.above) & (x[row] <= c.up_to));
+  }
 
-  for (size_t row = 0; row < rows; row++) {
-    std::fill(passes.begin(), passes.end(), 1.0);
-    for (const Condition& c : leaf.path.conditions) {
-      const double x = X(row, c.column);
-      passes[c.place] *= (x > c.above && x <= c.up_to) ? 1.0 : 0.0;
-    }
-    for (int i = 0; i < m; i++) {
-      for (int j = i + 1; j < m; j++) {
-        // Bring in the other predictors one at a time. Each is either in the subset (factor o) or not (factor z)
-        std::fill(subset_sum.begin(), subset_sum.end(), 0.0);
-        subset_sum[0] = 1.0;
-        int others = 0;
-        for (int k = 0; k < m; k++) {
-          if (k == i || k == j) continue;
-          others++;
-          for (int s = others; s > 0; s--) {
-            subset_sum[s] = subset_sum[s] * path[k].share + subset_sum[s - 1] * passes[k];
-          }
-          subset_sum[0] *= path[k].share;
-        }
-        double weighted = 0.0;
-        for (int s = 0; s <= m - 2; s++) weighted += weight[s] * subset_sum[s];
+  std::vector<double> passes(m), subset_sum(m - 1);
+  auto value_of = [&](unsigned pattern, int i, int j) {
+    for (int k = 0; k < m; k++) passes[k] = (pattern >> k) & 1u ? 0.0 : 1.0;
+    return pair_value(leaf, passes, weight, i, j, subset_sum);
+  };
+  const size_t n_patterns = size_t(1) << m;
+  std::vector<double> table(n_patterns <= rows ? n_patterns : 0);
 
-        const double joint = (passes[i] - path[i].share) * (passes[j] - path[j].share);
-        const size_t a = std::min(path[i].predictor, path[j].predictor);
-        const size_t b = std::max(path[i].predictor, path[j].predictor);
-        signed_values[row + rows * (a + n_predictors * b)] += 0.5 * leaf.value * joint * weighted;
+  for (int i = 0; i < m; i++) {
+    for (int j = i + 1; j < m; j++) {
+      const int a = std::min(path[i].predictor, path[j].predictor), b = std::max(path[i].predictor, path[j].predictor);
+      const int pair = a + draw_values.n_predictors * b;
+      if (draw_values.only >= 0 && pair != draw_values.only) continue;
+      double* values = draw_values.column(pair);
+      if (!table.empty()) {
+        for (size_t t = 0; t < n_patterns; t++) table[t] = value_of(t, i, j);
+        for (size_t row = 0; row < rows; row++) values[row] += table[pattern[row]];
+      } else {
+        for (size_t row = 0; row < rows; row++) values[row] += value_of(pattern[row], i, j);
       }
     }
   }
 }
 
 // Adds up the signed values over the trees of each draw, and hands them to `use` one draw at a time.
-// `draw` counts from 1, and the nodes of each draw and each tree are next to each other
+// `draw` counts from 1, and the nodes of each draw and each tree are next to each other. `only` is one pair, as
+// a + n_predictors * b with a < b, or -1 for all pairs
 template <typename Use>
 void for_each_draw(const Rcpp::IntegerVector& draw, const Nodes& nodes, const Rcpp::NumericMatrix& X,
-                   size_t n_predictors, Use use) {
+                   size_t n_predictors, int only, Use use) {
   const int n_nodes = draw.size();
-  std::vector<double> signed_values(X.nrow() * n_predictors * n_predictors);  // rows x predictors x predictors
+  DrawValues draw_values(X.nrow(), n_predictors, only);
   std::vector<Leaf> leaves;
 
   int node = 0;
@@ -143,13 +206,13 @@ void for_each_draw(const Rcpp::IntegerVector& draw, const Nodes& nodes, const Rc
     int end = node;
     while (end < n_nodes && draw[end] == d) end++;
 
-    std::fill(signed_values.begin(), signed_values.end(), 0.0);
+    draw_values.clear();
     while (node < end) {
       leaves.clear();
       node = collect_leaves(nodes, node, end, {}, leaves);
-      for (const Leaf& leaf : leaves) add_leaf(leaf, X, n_predictors, signed_values);
+      for (const Leaf& leaf : leaves) add_leaf(leaf, X, draw_values);
     }
-    use(d - 1, signed_values);
+    use(d - 1, draw_values);
   }
 }
 
@@ -163,15 +226,15 @@ Rcpp::NumericVector score_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVecto
   const Nodes nodes = {var.begin(), value.begin(), n.begin(), predictor.begin()};
   Rcpp::NumericVector scores(Rcpp::Dimension(n_draws, p, p));  // starts at 0
 
-  for_each_draw(draw, nodes, X, p, [&](int d, const std::vector<double>& signed_values) {
-    // take the absolute value and average over rows
-    for (size_t a = 0; a < p; a++) {
-      for (size_t b = a + 1; b < p; b++) {
-        double total = 0.0;
-        for (size_t row = 0; row < rows; row++) total += std::fabs(signed_values[row + rows * (a + p * b)]);
-        scores[d + n_draws * (a + p * b)] = total / rows;
-        scores[d + n_draws * (b + p * a)] = total / rows;
-      }
+  for_each_draw(draw, nodes, X, p, -1, [&](int d, const DrawValues& draw_values) {
+    // take the absolute value and average over rows. Pairs that no tree combines keep the score 0
+    for (int pair : draw_values.used) {
+      const double* values = &draw_values.values[rows * pair];
+      double total = 0.0;
+      for (size_t row = 0; row < rows; row++) total += std::fabs(values[row]);
+      const size_t a = pair % p, b = pair / p;
+      scores[d + n_draws * (a + p * b)] = total / rows;
+      scores[d + n_draws * (b + p * a)] = total / rows;
     }
   });
   return scores;
@@ -188,8 +251,9 @@ Rcpp::NumericMatrix pair_values_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVecto
   const Nodes nodes = {var.begin(), value.begin(), n.begin(), predictor.begin()};
   Rcpp::NumericMatrix values(rows, n_draws);  // starts at 0
 
-  for_each_draw(draw, nodes, X, p, [&](int d, const std::vector<double>& signed_values) {
-    for (size_t row = 0; row < rows; row++) values(row, d) = signed_values[row + rows * (a + p * b)];
+  const int pair = a + p * b;
+  for_each_draw(draw, nodes, X, p, pair, [&](int d, const DrawValues& draw_values) {
+    for (size_t row = 0; row < rows; row++) values(row, d) = draw_values.values[row + rows * pair];
   });
   return values;
 }

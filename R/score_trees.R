@@ -19,9 +19,9 @@ pair_values <- function(trees, X, pair, predictor = seq_len(ncol(X))) {
 # Checks and arranges trees and predictors for the C++ functions
 cpp_input <- function(trees, X, predictor) {
   # order() keeps the nodes of a tree in their original order
-  trees <- trees[order(trees$posterior_sample, trees$tree), ]
+  o <- order(trees$posterior_sample, trees$tree)
   if (max(trees$var) > ncol(X)) stop("The trees use more predictors than `X` has.")
   storage.mode(X) <- "double"
-  list(draw = as.integer(trees$posterior_sample), var = as.integer(trees$var), value = as.double(trees$value),
-       n = as.double(trees$n), X = X, predictor = as.integer(predictor), n_draws = max(trees$posterior_sample))
+  list(draw = as.integer(trees$posterior_sample[o]), var = as.integer(trees$var[o]), value = as.double(trees$value[o]),
+       n = as.double(trees$n[o]), X = X, predictor = as.integer(predictor), n_draws = max(trees$posterior_sample))
 }

@@ -7,6 +7,7 @@
 * A categorical predictor is now scored as one variable, such as `site : x1`, instead of one category at a time, such as `site.B : x1`. This changes the columns that `calc.interaction()` returns for such data. Use `categories = "separate"` for the scores of version 0.2.0.
 * `plot()` of a fit draws the highest pairs with their intervals, a heatmap of all pairs, or the shape of one interaction: how its value changes with the two predictors. This needs the `ggplot2` package.
 * New function `tree_summary()`. It shows how large the trees are, how often each predictor is used, and which pairs the trees combine.
+* Scoring is faster, above all with many rows or predictors. The method has not changed.
 * Column names that need backticks in a formula, such as `` `x 2` ``, no longer stop with an error.
 
 # bits 0.2.0

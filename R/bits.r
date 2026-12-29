@@ -237,7 +237,8 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
     # same chains, iterations and seed as the stan4bart call below
     bart_model <- dbarts::bart2(bart_formula, data = data, power = power, base = base, n.trees = n_trees,
                         n.chains = chains, n.threads = cores, n.burn = warmup, n.samples = draws,
-                        seed = seed, keepTrees = TRUE)
+                        seed = seed, keepTrees = TRUE,
+                        keepTrainingFits = FALSE)  # the predictions are not used, and take much memory
   }
   else{
       eval(parse(text = paste0("bart_model <- stan4bart(formula=", formula_tmp, ",data,",
