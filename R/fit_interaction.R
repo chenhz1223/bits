@@ -82,7 +82,7 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
   if (!isTRUE(keep_trees) && !isFALSE(keep_trees)) stop("`keep_trees` must be TRUE or FALSE.", call. = FALSE)
   warnings <- character()
   kept <- withCallingHandlers(
-    fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed),
+    fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed, categories),
     warning = function(w) warnings <<- c(warnings, conditionMessage(w)))  # keep a copy. The user still sees them
   predictors <- if (categories == "together") kept$predictors else separate_predictors(kept$X)
   if (length(predictors) < 2) stop("Interactions need at least 2 predictors inside bart().", call. = FALSE)

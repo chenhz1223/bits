@@ -55,3 +55,43 @@ test_that("simple names are left alone, and error messages use the user's names"
   expect_error(calc.interaction(y ~ bart(x1 + `x 2`) + (1 | g), d), "Missing values in: x 2.", fixed = TRUE)
   expect_error(calc.interaction(y ~ x1 + `x 9`, d), "Not found: x 9.", fixed = TRUE)
 })
+
+test_that("two predictors cannot get the same name", {
+  skip_on_cran()
+  d <- sim_data(group_sd = 1)
+  d$site <- rep(c("A", "B", "C"), length.out = nrow(d))
+  d$site.A <- d$x2
+  separate <- function(formula, data) calc.interaction(formula, data, categories = "separate")
+  expect_error(separate(y ~ x1 + site + site.A, d), "same name: site.A. Rename", fixed = TRUE)
+  expect_error(separate(y ~ bart(x1 + site + site.A) + (1 | g), d), "same name: site.A. Rename", fixed = TRUE)
+  # names that need backticks
+  odd <- d
+  names(odd)[names(odd) %in% c("site", "site.A")] <- c("my site", "my site.A")
+  expect_error(separate(y ~ x1 + `my site` + `my site.A`, odd), "same name: my site.A. Rename", fixed = TRUE)
+  # two categories
+  d$sex <- rep(c("F", "M"), length.out = nrow(d))
+  d$sex.M <- d$x2
+  expect_error(separate(y ~ x1 + sex + sex.M, d), "same name: sex.M. Rename", fixed = TRUE)
+  # no row with category A is used, so there is only one `site.A`
+  d$x1[d$site == "A"] <- NA
+  expect_no_error(check_input(y ~ x1 + site + site.A, d, uses_stan4bart = FALSE, categories = "separate"))
+
+  # as one variable, `site` and `site.A` are different names
+  d <- sim_data()
+  d$site <- rep(c("A", "B", "C"), length.out = nrow(d))
+  d$site.A <- d$other <- d$x2
+  expect_equal(unname(scores(y ~ x1 + site + site.A, d)), unname(scores(y ~ x1 + site + other, d)))
+})
+
+test_that("two pairs cannot get the same name", {
+  d <- setNames(sim_data()[c("x1", "x2", "x3", "x4", "y")], c("b : a", "a", "c", "c : b", "y"))
+  expect_error(scores(y ~ ., d), "pairs would have the same name: c : b : a. Rename", fixed = TRUE)
+  expect_no_error(check_names(c("a", "b", "a : b")))
+})
+
+test_that("two columns of the data with the same name are not mixed up", {
+  d <- sim_data()
+  names(d)[names(d) == "x3"] <- "x1"
+  expect_error(scores(y ~ x1 + x2, d), "more than one column named: x1. Rename", fixed = TRUE)
+  expect_no_error(check_input(y ~ x2 + x4, d, uses_stan4bart = FALSE, categories = "together"))  # x1 is not used
+})

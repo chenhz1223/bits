@@ -36,7 +36,7 @@ restore_random_state <- function(state) {
 }
 
 # stop early, with a clear message, on input that would otherwise fail inside dbarts or stan4bart
-check_input <- function(formula, data, uses_stan4bart) {
+check_input <- function(formula, data, uses_stan4bart, categories) {
   outcome <- gsub("`", "", paste(deparse(formula[[2]]), collapse = " "))
   if (!outcome %in% names(data)) {
     stop("The outcome must be a column of `data`. Not found: ", outcome,
@@ -60,6 +60,20 @@ check_input <- function(formula, data, uses_stan4bart) {
     stop("Each scored predictor must be a column of `data`. Not found: ", paste(unknown, collapse = ", "),
          ". Add transformed predictors and products to `data` as new columns first.", call. = FALSE)
   }
+  # terms() has already replaced a `.` by the other columns, and removed what comes after a minus
+  all_terms <- terms(formula, data = data)
+  outside <- grep("^bart\\(", attr(all_terms, "term.labels"), value = TRUE, invert = TRUE)
+  offsets <- as.list(attr(all_terms, "variables"))[-1][attr(all_terms, "offset")]
+  right_side <- unique(c(scored, all.vars(parse(text = outside)), unlist(lapply(offsets, all.vars))))
+  if (outcome %in% right_side) {
+    stop("The outcome `", outcome, "` cannot also be a predictor. Remove it from the right-hand side of the formula.",
+         call. = FALSE)
+  }
+  twice <- intersect(names(data)[duplicated(names(data))], c(outcome, scored, all.vars(formula)))
+  if (length(twice) > 0) {
+    stop("`data` has more than one column named: ", paste(twice, collapse = ", "), ". Rename them first.",
+         call. = FALSE)
+  }
 
   # dbarts drops rows with missing values, but stan4bart fails on them unless only the outcome is missing
   if (uses_stan4bart) {
@@ -69,6 +83,50 @@ check_input <- function(formula, data, uses_stan4bart) {
       stop("Missing values in: ", paste(missing, collapse = ", "),
            ". Remove those rows or fill in the values first.", call. = FALSE)
     }
+  }
+
+  # the rows left out can take all the rows with one outcome value with them
+  used_rows <- stats::complete.cases(data[c(outcome, scored)])
+  if (length(unique(data[[outcome]][used_rows])) < 2) {
+    incomplete <- scored[vapply(data[scored], anyNA, logical(1))]
+    stop("The outcome must have at least two different values in the rows without missing values. Rows left: ",
+         sum(used_rows), " of ", nrow(data), ". Predictors with missing values: ", paste(incomplete, collapse = ", "),
+         ".", call. = FALSE)
+  }
+  # an outcome with only 0 and 1 gives a yes/no model
+  if (all(data[[outcome]][used_rows] %in% 0:1) && !all(stats::na.omit(data[[outcome]]) %in% 0:1)) {
+    stop("The outcome has only the values 0 and 1 in the ", sum(used_rows), " rows without missing values, so it ",
+         "would be treated as a yes/no outcome. Remove the other rows first if that is what you want.", call. = FALSE)
+  }
+  # a copy of the outcome under another name
+  same_values <- function(x) (is.numeric(x) || is.logical(x)) && all(x[used_rows] == data[[outcome]][used_rows])
+  copies <- Filter(function(name) same_values(data[[name]]), intersect(right_side, names(data)))
+  if (length(copies) > 0) {
+    stop("These predictors have exactly the same values as the outcome: ", paste(copies, collapse = ", "),
+         ". Remove them from the formula.", call. = FALSE)
+  }
+
+  # these are the names that the scores will have
+  if (categories == "separate") {
+    check_names(colnames(dbarts::makeModelMatrixFromDataFrame(data[used_rows, scored, drop = FALSE])))
+  } else {
+    check_names(scored)
+  }
+}
+
+# stop early if two predictors, or two pairs, would have the same name. For example, category A of `site` is called
+# `site.A` with categories = "separate", which can also be the name of a column
+check_names <- function(names) {
+  same <- unique(names[duplicated(names)])
+  if (length(same) > 0) {
+    stop("Several predictors would have the same name: ", paste(same, collapse = ", "),
+         ". Rename a column of `data`, or use `categories = \"together\"`.", call. = FALSE)
+  }
+  pairs <- if (length(names) > 1) pair_table(names)$pair
+  same <- unique(pairs[duplicated(pairs)])
+  if (length(same) > 0) {
+    stop("Several pairs would have the same name: ", paste(same, collapse = ", "), ". Rename a column of `data`.",
+         call. = FALSE)
   }
 }
 
@@ -256,7 +314,7 @@ restore_names <- function(columns, original) {
 }
 
 # Fits the BART model that fit_interaction() scores, and returns what keep_model() keeps of it
-fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed) {
+fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed, categories) {
   # the fixed seed below also resets the user's random numbers, so put them back at the end, even after an error
   state <- random_state()
   on.exit(restore_random_state(state))
@@ -273,7 +331,7 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
   in_bart <- grepl("^bart\\(", term_labels)
   has_groups <- any(grepl("|", term_labels, fixed = TRUE))
   uses_bart2 <- !has_groups && (all(in_bart) || !any(in_bart))
-  check_input(user_formula, user_data, uses_stan4bart = !uses_bart2)
+  check_input(user_formula, user_data, uses_stan4bart = !uses_bart2, categories)
   if (uses_bart2){
     predictors <- names(separate_data(formula,data)[[2]])
     bart_formula <- reformulate(paste0("`", predictors, "`"), response = formula[[2]])

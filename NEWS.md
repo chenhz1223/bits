@@ -1,3 +1,11 @@
+# bits 0.4.2
+
+Three kinds of input that could give misleading scores now stop with a clear message before the model is fitted. The scores of other models have not changed.
+
+* The outcome can no longer also be a predictor, as in `y ~ x1 + x2 + y`. This also holds for a term outside `bart()`, such as `I(y^2)` or `(1 + y | clinic)`. A `.` in the formula still means all columns except the outcome. A predictor with exactly the same values as the outcome is rejected too, but a rescaled or rounded copy is not noticed.
+* The outcome must have at least two different values in the rows that the model uses. Before, rows with missing predictor values could take all the rows with one outcome value with them. The model was then fitted to a constant outcome, sometimes with all scores 0 and no warning. In the same way, an outcome with the values 0, 1 and 2 can no longer turn into a yes/no outcome because all rows with a 2 are left out.
+* Two predictors, or two pairs, can no longer get the same name. For example, with `categories = "separate"`, category `A` of `site` is called `site.A`, which can also be the name of a column. A column name that occurs twice in `data` is rejected if the formula uses it.
+
 # bits 0.4.1
 
 Only the README and the help pages have changed. The code, the scores and the defaults are the same as in version 0.4.0.

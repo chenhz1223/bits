@@ -75,3 +75,67 @@ test_that("a model with groups can use a function defined next to the formula", 
   expect_equal(nrow(run(1)), 60)
   expect_equal(nrow(run(2)), 60)
 })
+
+test_that("the outcome cannot also be a predictor", {
+  d <- sim_data()
+  for (formula in list(y ~ x1 + x2 + y, y ~ bart(x1 + x2 + y) + (1 | g), y ~ bart(x1 + x2) + y + (1 | g),
+                       y ~ bart(x1 + x2) + I(y^2) + (1 | g), y ~ bart(x1 + x2) + (1 + y | g),
+                       y ~ bart(x1 + x2) + offset(y) + (1 | g), y ~ . + y)) {
+    expect_error(scores(formula, d), "The outcome `y` cannot also be a predictor", fixed = TRUE)
+  }
+  names(d)[names(d) == "y"] <- "the outcome"
+  expect_error(scores(`the outcome` ~ x1 + `the outcome`, d), "The outcome `the outcome` cannot", fixed = TRUE)
+})
+
+test_that("a formula that leaves the outcome out is not blocked", {
+  d <- sim_data()
+  check <- function(formula, groups) check_input(formula, d, uses_stan4bart = groups, categories = "together")
+  expect_no_error(check(y ~ ., FALSE))
+  expect_no_error(check(y ~ . - y, FALSE))
+  expect_no_error(check(y ~ bart(. - g - y) + (1 | g), TRUE))
+  expect_no_error(check(y ~ bart(. - g) + (1 + x1 | g), TRUE))
+})
+
+test_that("the outcome must vary in the rows that the model uses", {
+  d <- sim_data()
+  for (rare in list(1, 0, TRUE)) {
+    d$y <- if (isTRUE(rare)) rep(FALSE, nrow(d)) else rep(1 - rare, nrow(d))
+    d$y[1:5] <- rare
+    d$x1 <- replace(rnorm(nrow(d)), 1:5, NA)
+    expect_error(scores(y ~ x1 + x2, d), "Rows left: .* Predictors with missing values: x1\\.")
+    expect_no_error(check_input(y ~ x2 + x3, d, uses_stan4bart = FALSE, categories = "together"))  # x1 is not used
+  }
+  # without its 2s, this outcome would give a yes/no model
+  d <- sim_data()
+  d$y <- rep(0:1, length.out = nrow(d))
+  d$y[1:5] <- 2
+  d$x1[1:5] <- NA
+  expect_error(scores(y ~ x1 + x2, d), "would be treated as a yes/no outcome")
+  d$x1 <- NA_real_
+  expect_error(scores(y ~ x1 + x2, d), "Rows left: 0 of")
+  # a yes/no outcome can have missing values, also as NaN
+  for (missing in c(NA, NaN)) {
+    d <- sim_data()
+    d$y <- replace(rep(0:1, length.out = nrow(d)), 1:5, missing)
+    expect_no_error(check_input(y ~ x1 + x2, d, uses_stan4bart = FALSE, categories = "together"))
+  }
+})
+
+test_that("a copy of the outcome under another name is rejected", {
+  d <- sim_data()
+  d$copy <- d$y
+  for (formula in list(y ~ x1 + copy, y ~ ., y ~ bart(x1 + copy) + (1 | g), y ~ bart(x1 + x2) + copy + (1 | g))) {
+    expect_error(scores(formula, d), "same values as the outcome: copy. Remove", fixed = TRUE)
+  }
+  check <- function(formula, groups) check_input(formula, d, uses_stan4bart = groups, categories = "together")
+  expect_no_error(check(y ~ . - copy, FALSE))
+  expect_no_error(check(y ~ bart(. - g - copy) + (1 | g), TRUE))
+  d$copy[1] <- d$copy[1] + 1
+  expect_no_error(check(y ~ x1 + copy, FALSE))
+  # only the rows that the model uses count, and a TRUE/FALSE outcome equals its copy with 0 and 1
+  d$x1[1] <- NA
+  expect_error(check(y ~ x1 + copy, FALSE), "same values as the outcome: copy")
+  d$y <- d$x2 > 0
+  d$copy <- as.numeric(d$y)
+  expect_error(check(y ~ x1 + copy, FALSE), "same values as the outcome: copy")
+})
