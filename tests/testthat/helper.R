@@ -16,12 +16,24 @@ scores <- function(formula, data, n_trees = 10) {
 # Runs calc.interaction() without the scoring step and returns the trees and predictors it would score
 passed_to_shap <- function(formula, data, n_trees = 10) {
   seen <- NULL
-  local_mocked_bindings(score_trees = function(trees, X, predictor) {
+  local_mocked_bindings(score_trees = function(trees, X, predictor, scale) {
     seen <<- list(trees = trees, X = X)
-    array(0, c(length(unique(trees$posterior_sample)), max(predictor), max(predictor)))
+    rep(list(numeric(length(unique(trees$posterior_sample)))), choose(max(predictor), 2))
   })
   seen$result <- scores(formula, data, n_trees)
   c(seen["trees"], seen["X"], list(result = seen$result))
+}
+
+# The scores of score_trees() as draws x predictors x predictors, like the saved Python scores. The diagonal is 0
+score_array <- function(trees, X, predictor = seq_len(ncol(X))) {
+  scores <- score_trees(trees, X, predictor)
+  pairs <- pair_table(seq_len(max(predictor)))
+  result <- array(0, c(length(scores[[1]]), max(predictor), max(predictor)))
+  for (k in seq_along(scores)) {
+    result[, pairs$first[k], pairs$second[k]] <- scores[[k]]
+    result[, pairs$second[k], pairs$first[k]] <- scores[[k]]
+  }
+  result
 }
 
 # largest difference between two sets of pair scores, on BART's own scale. The diagonal is not an interaction

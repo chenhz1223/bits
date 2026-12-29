@@ -28,7 +28,7 @@ test_that("C++ agrees with the slow checker when columns belong to one predictor
     cbind(posterior_sample = (i + 1) %/% 2, tree = (i - 1) %% 2 + 1, random_tree(4, 1e7))
   }))
   slow <- slow_scores(trees, X, predictor)
-  fast <- score_trees(trees, X, predictor)
+  fast <- score_array(trees, X, predictor)
   expect_equal(dim(fast), c(3, 4, 4))
   expect_gt(largest_gap(slow, 0 * slow), 0.1)
   expect_lt(largest_gap(fast, slow), 1e-10)

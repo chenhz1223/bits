@@ -4,7 +4,7 @@ tree <- function(leaves, id = 1, draw = 1, n = c(400, 200, 100, 100, 200, 100, 1
   data.frame(posterior_sample = draw, tree = id, n = n, var = c(1, 2, -1, -1, 2, -1, -1),
              value = c(0, 0, leaves[1:2], 0, leaves[3:4]))
 }
-pair <- function(trees) score_trees(trees, corners)[, 2, 1]
+pair <- function(trees) score_array(trees, corners)[, 2, 1]
 
 test_that("a tree without an interaction scores 0", {
   expect_equal(as.numeric(pair(tree(c(0, 2, 1, 3)))), 0)

@@ -413,14 +413,9 @@ keep_model <- function(bart_model) {
 # Scores every pair in every draw: a data frame with one row per draw and one column per pair.
 # `scale` puts the scores in the outcome's units, with one factor per chain. `predictors` comes from find_predictors()
 score_pairs <- function(trees, X, scale, predictors, separator = " : ") {
-  scores <- score_trees(trees, X, predictor_numbers(predictors))
-  # rows are draws, and each draw uses the factor of its chain
-  scores <- scores * rep(scale, each = nrow(scores) / length(scale))
-
-  pairs <- pair_table(names(predictors), separator)
-  result <- lapply(seq_len(nrow(pairs)), function(k) scores[, pairs$first[k], pairs$second[k]])
-  names(result) <- pairs$pair
-  as.data.frame(result, optional = TRUE)
+  scores <- score_trees(trees, X, predictor_numbers(predictors), scale)
+  names(scores) <- pair_table(names(predictors), separator)$pair
+  as.data.frame(scores, optional = TRUE)
 }
 
 # The pairs in the order of the score columns: x2 : x1, x3 : x1, ..., x3 : x2, ... `first` and `second` are the numbers
