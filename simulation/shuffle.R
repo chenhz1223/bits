@@ -22,7 +22,11 @@
 # The share for ranking first is informative if it is higher for a real highest pair than for a wrong one in at least
 # 75% of comparisons.
 # Result: `outcome` failed rules 3 and 4, and `residuals` failed rules 2 and 3, so the ranking stays as it is. The share
-# passed, with 81%, 81% and 78%. After the run, only this comment was changed.
+# passed, with 81%, 81% and 78%.
+#
+# Changed after the run, on December 29, 2026: ranking first now follows the same rule as summary(). Before, a draw in
+# which several pairs tied, or no pair scored above 0, counted for the first column. We fitted the first 6 datasets of
+# each kind again, 54 in total, and found no such draw, so the results stay as they were.
 suppressMessages(library(bits))
 n_copies <- 20
 
@@ -58,7 +62,7 @@ one_dataset <- function(case, p, dataset) {
   seed <- 1000 * match(case, c("none", "numeric", "site")) + 10000 * p + dataset
   s <- simulate(case, p, seed)
   scores <- score(fit(s$y, s$X, seed = 1), s$X)
-  first <- table(factor(names(scores)[max.col(as.matrix(scores), "first")], levels = names(scores))) / nrow(scores)
+  first <- colMeans(bits:::rank_pairs(scores) == 1)
   additive <- fit(s$y, s$X, seed = 1, additive = TRUE)
   fitted <- apply(additive$yhat.train, 3, mean)
   set.seed(seed + 500)
@@ -67,7 +71,7 @@ one_dataset <- function(case, p, dataset) {
   in_copies <- lapply(copies, function(ys) vapply(seq_len(n_copies), function(b) {
     colMeans(score(fit(ys[, b], s$X, seed = 1 + b), s$X))
   }, numeric(ncol(scores))))
-  result <- list(case = case, p = p, dataset = dataset, score = colMeans(scores), first = c(first), copies = in_copies)
+  result <- list(case = case, p = p, dataset = dataset, score = colMeans(scores), first = first, copies = in_copies)
   saveRDS(result, paste0(file, ".part"))
   file.rename(paste0(file, ".part"), file)
   "finished"

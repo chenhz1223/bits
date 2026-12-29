@@ -74,3 +74,10 @@ test_that("a predictor with many categories goes on the x-axis", {
   expect_equal(plot(fit, type = "shape")$data$x, d$site)
   expect_error(plot(fit, type = "shape", pair = c("x3", "site")), "`site` has 8 categories", fixed = TRUE)
 })
+
+test_that("without positive scores, the pair must be named", {
+  fit <- readRDS(test_path("fixtures", "fit_v0.3.0.rds"))$fit
+  fit$scores[] <- 0
+  expect_error(plot(fit, type = "shape"), "Name two predictors in `pair`", fixed = TRUE)
+  expect_s3_class(plot(fit, type = "shape", pair = c("x1", "x3")), "ggplot")
+})

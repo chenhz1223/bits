@@ -1,3 +1,8 @@
+# bits (development version)
+
+* `summary()` and printing a fit now say when the ranking needs a second look: when no pair scored above 0 in some draws, when several pairs tied for first, and when the pair with the highest average score is not the one that ranks first most often. The numbers in the table have not changed.
+* `plot(fit, type = "shape")` asks for a `pair` if no pair scored above 0, instead of drawing the first pair.
+
 # bits 0.3.0
 
 * New function `fit_interaction()`. It gives the same scores as `calc.interaction()` and also keeps the fitted trees, so the result can be saved and opened again later.

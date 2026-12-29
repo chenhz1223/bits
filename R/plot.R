@@ -98,6 +98,9 @@ plot_heatmap <- function(ranking, predictors) {
 
 # the two predictors of the pair with the highest average score
 highest_pair <- function(fit) {
+  if (all(fit$scores == 0)) {
+    stop("No positive pair scores, so there is no highest pair to draw. Name two predictors in `pair`.", call. = FALSE)
+  }
   # the pairs, in the order of the score columns
   place <- which(lower.tri(diag(length(fit$predictors))), arr.ind = TRUE)
   pair <- rev(place[which.max(colMeans(fit$scores)), ])

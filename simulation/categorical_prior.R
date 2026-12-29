@@ -20,6 +20,10 @@
 # 5. the average prediction error is at most 5% larger in each case.
 # Result: `fair` failed rules 1 (3 categories: 73%) and 3 (33% instead of 77%), and `fair_change_on` failed rule 3 (6%).
 # The prior stays as it is.
+#
+# Changed after the run, on December 29, 2026: ranking first now follows the same rule as summary(). Before, a draw in
+# which several pairs tied, or no pair scored above 0, counted for the first column. In 48 fits of the same datasets, 1
+# of 192,000 draws was like that. This is far too rare to matter, so the results stay as they were.
 suppressMessages(library(bits))
 methods <- c("current", "fair", "fair_change_on")
 
@@ -44,16 +48,17 @@ fit_one <- function(s, method, seed) {
                                      verbose = FALSE), extra))
   kept <- bits:::keep_model(m)
   scores <- bits:::score_pairs(kept$trees, kept$X, kept$scale, bits:::find_predictors(kept$X, s$data), " : ")
-  first <- table(factor(names(scores)[max.col(as.matrix(scores), "first")], levels = names(scores))) / nrow(scores)
+  first <- colMeans(bits:::rank_pairs(scores) == 1)
   var <- kept$trees$var[kept$trees$var > 0]
-  list(mean = colMeans(scores), first = c(first), site_splits = mean(var > 3),
+  list(mean = colMeans(scores), first = first, site_splits = mean(var > 3),
        rmse = sqrt(mean((apply(m$yhat.train, 3, mean) - s$truth)^2)))
 }
 real_pair <- c(none = NA, numeric = "z : a", site = "site : a")
 one_job <- function(j) {
   s <- simulate(j$scenario, j$k, j$beta, j$seed)
   f <- lapply(1:j$fits, function(i) fit_one(s, j$method, seed = i))
-  top <- names(which.max(f[[1]]$mean))
+  best <- f[[1]]$mean == max(f[[1]]$mean)
+  top <- if (sum(best) == 1) names(which(best)) else "tied"  # the order of the columns must not decide
   data.frame(j, top = top, site_top = grepl("site", top), real_top = top == real_pair[[j$scenario]],
              top_score = max(f[[1]]$mean), site_splits = f[[1]]$site_splits, rmse = f[[1]]$rmse,
              change = if (j$fits > 1) max(abs(f[[1]]$first - f[[2]]$first)) else NA)

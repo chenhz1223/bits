@@ -65,3 +65,53 @@ test_that("a strong interaction ranks first in most draws of a real fit", {
   expect_gt(s$first[1], 0.9)
   expect_equal(s$mean[1], mean(fit$scores[["x4 : x3"]]))
 })
+
+ranks <- function(...) unname(rank_pairs(rbind(...)))
+
+test_that("ties share the better place, and a score of 0 never gets one", {
+  place <- ranks(c(0, 0, 0), c(2, 2, 1), c(2, 1, 1), c(3, 0, 0))
+  expect_equal((place == 1) + 0, rbind(c(0, 0, 0), c(1, 1, 0), c(1, 0, 0), c(1, 0, 0)))
+  # in the third draw, both pairs that tie for place 2 are in the top 2
+  expect_equal((place <= 2) + 0, rbind(c(0, 0, 0), c(1, 1, 0), c(1, 1, 1), c(1, 0, 0)))
+  expect_equal(ranks(c(1, 3, 2)), rbind(c(3, 1, 2)))         # one draw
+  expect_equal(ranks(2, 0), rbind(1, Inf))                    # one pair
+})
+
+test_that("the order of the columns does not change the ranking", {
+  set.seed(1)
+  scores <- matrix(sample(0:3, 200, TRUE), 40, dimnames = list(NULL, letters[1:5]))
+  expect_equal(rank_pairs(scores[, 5:1]), rank_pairs(scores)[, 5:1])
+})
+
+test_that("the printed table says when a draw has no winner or several", {
+  # nothing wins draw 4 of the hand-made scores
+  expect_output(print(summary(hand_made)), "No pair scored above 0 in 25% of the draws.", fixed = TRUE)
+  tied <- hand_made
+  tied$scores[1, ] <- c(4, 4, 3)
+  expect_output(print(summary(tied)), "Several pairs tied for first in 25% of the draws.", fixed = TRUE)
+  zero <- hand_made
+  zero$scores[] <- 0
+  expect_output(print(summary(zero)), "No positive pair scores", fixed = TRUE)
+  # nothing to say, or not the whole table
+  clear <- hand_made
+  clear$scores <- clear$scores[c(1, 1, 1), ]
+  expect_length(ranking_notes(summary(clear)), 0)
+  expect_length(ranking_notes(summary(hand_made)["pair"]), 0)
+})
+
+test_that("the highest average and the most first places are told apart", {
+  mixed <- hand_made
+  mixed$scores <- data.frame(A = c(10, 0, 0), B = c(1, 1, 1))
+  s <- summary(mixed)
+  expect_equal(s$pair[1], "A")
+  expect_equal(s$first, c(1, 2) / 3)
+  expect_output(print(s), "`A` has the highest average score, but `B` ranks first in more draws.", fixed = TRUE)
+})
+
+test_that("a fit saved with version 0.3.0 gives the same table", {
+  saved <- readRDS(test_path("fixtures", "fit_v0.3.0.rds"))
+  s <- summary(saved$fit)
+  attr(s, "ranking") <- NULL
+  expect_identical(structure(s, class = "data.frame"), saved$summary)
+  expect_output(print(saved$fit), "site : x1", fixed = TRUE)
+})

@@ -2,6 +2,7 @@
 
 S3method(plot,bits_fit)
 S3method(print,bits_fit)
+S3method(print,bits_summary)
 S3method(print,bits_trees)
 S3method(summary,bits_fit)
 export(calc.interaction)

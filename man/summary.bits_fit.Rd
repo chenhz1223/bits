@@ -16,7 +16,7 @@
 \item{...}{Not used.}
 }
 \value{
-A data frame with the columns:
+A data frame, which prints with the notes described above. Its columns are:
 \itemize{
 \item \code{pair}: the two predictors.
 \item \code{mean}: the average score over the draws.
@@ -54,7 +54,13 @@ the scores with those from shuffled data. This caused many false alarms or misse
 with 10 or 20 predictors, so \code{bits} does not do it.
 
 A pair with a score of 0 in a draw does not count as first or in the top there. The column \code{first}
-can therefore add up to less than 1.
+can therefore add up to less than 1. Pairs that tie for a place all get it, so the column can also add up to
+more than 1.
+
+The pair with the highest average score is not always the one that ranks first most often. For example, a pair with
+a very high score in a few draws can have the highest average, while another pair is slightly ahead in most draws.
+The rows are in the order of the average score. If the two pairs differ, a note under the printed table names both.
+Notes also say in how many draws no pair scored above 0, and in how many several pairs tied for first.
 
 \code{first_se} warns of an unstable ranking. It is the standard error of the share \code{first}: the standard deviation
 of the share between the chains, divided by the square root of the number of chains. It estimates how much

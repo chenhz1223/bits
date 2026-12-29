@@ -31,7 +31,13 @@
 #' with 10 or 20 predictors, so `bits` does not do it.
 #'
 #' A pair with a score of 0 in a draw does not count as first or in the top there. The column `first`
-#' can therefore add up to less than 1.
+#' can therefore add up to less than 1. Pairs that tie for a place all get it, so the column can also add up to
+#' more than 1.
+#'
+#' The pair with the highest average score is not always the one that ranks first most often. For example, a pair with
+#' a very high score in a few draws can have the highest average, while another pair is slightly ahead in most draws.
+#' The rows are in the order of the average score. If the two pairs differ, a note under the printed table names both.
+#' Notes also say in how many draws no pair scored above 0, and in how many several pairs tied for first.
 #'
 #' `first_se` warns of an unstable ranking. It is the standard error of the share `first`: the standard deviation
 #' of the share between the chains, divided by the square root of the number of chains. It estimates how much
@@ -50,7 +56,7 @@
 #' The intervals describe the spread of the draws. In our simulations they often missed the true score,
 #' so do not read them as reliable 95% intervals.
 #'
-#' @return A data frame with the columns:
+#' @return A data frame, which prints with the notes described above. Its columns are:
 #' * `pair`: the two predictors.
 #' * `mean`: the average score over the draws.
 #' * `lower`, `upper`: the ends of the interval for the score.
@@ -75,9 +81,7 @@ summary.bits_fit <- function(object, level = 0.95, top = 3, ...) {
   check_whole_number(top, "top")
   scores <- as.matrix(object$scores)
   ends <- apply(scores, 2, quantile, probs = c((1 - level) / 2, (1 + level) / 2), names = FALSE)
-  # place of each pair in each draw: draws x pairs, 1 is the highest score
-  place <- matrix(apply(-scores, 1, rank, ties.method = "min"), nrow(scores), byrow = TRUE)
-  place[scores == 0] <- Inf
+  place <- rank_pairs(scores)
 
   result <- data.frame(pair = colnames(scores), mean = colMeans(scores), lower = ends[1, ], upper = ends[2, ],
                        first = colMeans(place == 1), in_top = colMeans(place <= top))
@@ -85,7 +89,48 @@ summary.bits_fit <- function(object, level = 0.95, top = 3, ...) {
   result$first_se <- share_error(place == 1, chains = length(object$scale))
   result <- result[order(-result$mean), ]
   rownames(result) <- NULL
+  # about the whole fit, for the notes under the printed table
+  winners <- rowSums(place == 1)
+  attr(result, "ranking") <- list(no_first = mean(winners == 0), tied_first = mean(winners > 1),
+                                  highest_mean = result$pair[1], highest_first = result$pair[which.max(result$first)])
+  class(result) <- c("bits_summary", "data.frame")
   result
+}
+
+# The place of each pair in each draw, 1 for the highest score. `scores` is draws x pairs, and so is the result. Pairs
+# with the same score share the better place, and a score of 0 never gets a place, so it is Inf. The scripts in
+# simulation/ use this function too
+rank_pairs <- function(scores) {
+  scores <- as.matrix(scores)
+  place <- matrix(apply(-scores, 1, rank, ties.method = "min"), nrow(scores), byrow = TRUE,
+                  dimnames = list(NULL, colnames(scores)))
+  place[scores == 0] <- Inf
+  place
+}
+
+#' @export
+print.bits_summary <- function(x, ...) {
+  NextMethod()
+  notes <- ranking_notes(x)
+  if (length(notes)) cat("", notes, sep = "\n")
+  invisible(x)
+}
+
+# what a reader of the ranking table could miss, one line each. Empty if there is nothing to say
+ranking_notes <- function(ranking) {
+  about <- attr(ranking, "ranking")
+  if (is.null(about)) return(character())  # some columns were taken out of the table
+  if (about$no_first == 1) {
+    return("No positive pair scores: no pair scored above 0 in any draw, so there is no ranking.")
+  }
+  percent <- function(share) paste0(signif(100 * share, 2), "%")
+  c(if (about$no_first > 0) paste0("No pair scored above 0 in ", percent(about$no_first), " of the draws."),
+    if (about$tied_first > 0) paste0("Several pairs tied for first in ", percent(about$tied_first),
+                                     " of the draws. Each of them counts as first."),
+    if (about$highest_mean != about$highest_first) {
+      paste0("`", about$highest_mean, "` has the highest average score, but `", about$highest_first,
+             "` ranks first in more draws.")
+    })
 }
 
 # For each pair, the standard error of the share of draws in which it ranks first, from the spread between chains.
