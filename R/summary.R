@@ -109,23 +109,22 @@
 summary.bits_fit <- function(object, level = 0.95, top = 3, ...) {
   check_level(level)
   check_whole_number(top, "top")
-  scores <- as.matrix(object$scores)
-  ends <- apply(scores, 2, quantile, probs = c((1 - level) / 2, (1 + level) / 2), names = FALSE)
-  place <- rank_pairs(scores)
-
-  result <- data.frame(pair = colnames(scores), mean = colMeans(scores), lower = ends[1, ], upper = ends[2, ],
-                       first = colMeans(place == 1), in_top = colMeans(place <= top))
-  names(result)[6] <- paste0("top", top)
+  scores <- object$scores
+  ends <- vapply(scores, quantile, numeric(2), probs = c((1 - level) / 2, (1 + level) / 2), names = FALSE)
   chains <- fit_info(object)$chains
-  result$first_se <- share_error(place == 1, chains)
+  places <- count_places(scores, chains, top)
+
+  result <- data.frame(pair = names(scores), mean = mean_scores(scores), lower = ends[1, ], upper = ends[2, ],
+                       first = places$first, in_top = places$in_top)
+  names(result)[6] <- paste0("top", top)
+  result$first_se <- share_error(places$first_by_chain)
   result <- result[order(-result$mean), ]
   rownames(result) <- NULL
   # about the whole fit, for the notes under the printed table
-  winners <- rowSums(place == 1)
   highest_mean <- result$pair[leaders(result$mean)]
   highest_first <- result$pair[leaders(result$first)]
-  many <- many_categories(object$predictors, union(highest_mean, highest_first), colnames(scores))
-  attr(result, "ranking") <- list(no_first = mean(winners == 0), tied_first = mean(winners > 1),
+  many <- many_categories(object$predictors, union(highest_mean, highest_first), names(scores))
+  attr(result, "ranking") <- list(no_first = places$no_first, tied_first = places$tied_first,
                                   highest_mean = highest_mean, highest_first = highest_first, many_categories = many,
                                   chains_known = !is.na(chains))
   class(result) <- c("bits_summary", "data.frame")
@@ -165,6 +164,34 @@ rank_pairs <- function(scores) {
   place <- t(place)
   rownames(place) <- NULL
   place
+}
+
+# The average score of each pair. A copy of all scores as one matrix, which colMeans() makes, would need much memory
+mean_scores <- function(scores) vapply(scores, function(x) .colMeans(x, length(x), 1), 0)
+
+# How often each pair ranks first and in the top, as shares of the draws. The draws are ranked in blocks of 200, because
+# ranking all of them at once needs several times the memory of the scores. The result has, for each pair:
+# `first` and `in_top`, and `first_by_chain` with one row per chain, or NULL if the chains are not known,
+# and for the whole fit: the shares of draws in which no pair ranks first (`no_first`), or several do (`tied_first`)
+count_places <- function(scores, chains, top = 1) {
+  n <- nrow(scores)
+  parts <- if (is.na(chains)) 1 else chains
+  chain <- rep(seq_len(parts), each = n / parts)
+  first <- matrix(0, parts, ncol(scores))
+  in_top <- numeric(ncol(scores))
+  none <- several <- 0
+  # a block never holds draws from two chains
+  for (rows in split(seq_len(n), list(ceiling(seq_len(n) / 200), chain), drop = TRUE)) {
+    place <- rank_pairs(do.call(cbind, lapply(scores, `[`, rows)))
+    is_first <- place == 1
+    first[chain[rows[1]], ] <- first[chain[rows[1]], ] + colSums(is_first)
+    in_top <- in_top + colSums(place <= top)
+    winners <- rowSums(is_first)
+    none <- none + sum(winners == 0)
+    several <- several + sum(winners > 1)
+  }
+  list(first = colSums(first) / n, in_top = in_top / n,
+       first_by_chain = if (!is.na(chains)) first / (n / chains), no_first = none / n, tied_first = several / n)
 }
 
 #' @export
@@ -211,10 +238,8 @@ ranking_notes <- function(ranking) {
 }
 
 # For each pair, the standard error of the share of draws in which it ranks first, from the spread between chains.
-# `first` is draws x pairs, TRUE where the pair ranks first, with the draws of each chain next to each other
-share_error <- function(first, chains) {
-  if (is.na(chains) || chains < 2) return(NA_real_)
-  chain <- rep(seq_len(chains), each = nrow(first) / chains)
-  shares <- rowsum(first + 0, chain) / (nrow(first) / chains)  # chains x pairs
-  apply(shares, 2, stats::sd) / sqrt(chains)
+# `shares` has the share of each chain (rows) for each pair (columns), or is NULL if the chains are not known
+share_error <- function(shares) {
+  if (is.null(shares) || nrow(shares) < 2) return(NA_real_)
+  apply(shares, 2, stats::sd) / sqrt(nrow(shares))
 }

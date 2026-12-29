@@ -81,10 +81,10 @@ compare_rankings <- function(fit1, fit2, top = 3) {
   a <- numbers[pairs$first]
   b <- numbers[pairs$second]
   column <- match(paste(pmax(a, b), pmin(a, b)), paste(pairs2$first, pairs2$second))
-  mean1 <- unname(colMeans(fit1$scores))
-  mean2 <- unname(colMeans(fit2$scores))[column]
-  first1 <- unname(colMeans(rank_pairs(fit1$scores) == 1))
-  first2 <- unname(colMeans(rank_pairs(fit2$scores) == 1))[column]
+  mean1 <- unname(mean_scores(fit1$scores))
+  mean2 <- unname(mean_scores(fit2$scores))[column]
+  first1 <- count_places(fit1$scores, NA)$first
+  first2 <- count_places(fit2$scores, NA)$first[column]
   result <- data.frame(pair = pairs$pair, rank1 = mean_place(mean1), rank2 = mean_place(mean2), mean1 = mean1,
                        mean2 = mean2, first1 = first1, first2 = first2, change = first2 - first1)
   result <- result[order(-(mean1 + mean2)), ]

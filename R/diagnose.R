@@ -74,18 +74,19 @@ diagnose_interactions <- function(fit, top = 5) {
     stop("This fit does not say which draws belong to which chain. Fit the model again.", call. = FALSE)
   }
 
-  means <- colMeans(fit$scores)
+  means <- mean_scores(fit$scores)
   shown <- utils::head(order(-means), top)
-  first <- rank_pairs(fit$scores) == 1  # over all pairs, not only the ones shown
+  first <- count_places(fit$scores, chains)$first_by_chain  # over all pairs, not only the ones shown
   rows <- lapply(shown, function(k) {
-    diagnose_draws(matrix(fit$scores[[k]], ncol = chains), matrix(first[, k], ncol = chains))
+    diagnose_draws(matrix(fit$scores[[k]], ncol = chains), first[, k])
   })
   result <- data.frame(pair = names(fit$scores)[shown], do.call(rbind, rows))
   class(result) <- c("bits_diagnostics", "data.frame")
   result
 }
 
-# One row of the table. `scores` and `first` have one row per draw and one column per chain
+# One row of the table. `scores` has one row per draw and one column per chain, and `first` has the share of draws in
+# which the pair ranks first, for each chain
 diagnose_draws <- function(scores, first) {
   chains <- ncol(scores)
   stuck <- stuck_chains(scores)
@@ -95,7 +96,7 @@ diagnose_draws <- function(scores, first) {
              else if (stuck > 0) paste(stuck, "of", chains, "chains always",
                                        if (stuck == 1) "gives" else "give", "the same score")
              else NA_character_
-  shares <- if (chains > 1) range(colMeans(first)) else c(NA_real_, NA_real_)
+  shares <- if (chains > 1) range(first) else c(NA_real_, NA_real_)
   numbers <- chain_numbers(scores)
   data.frame(mean = mean(scores), numbers[c("mcse", "chain_low", "chain_high")],
              first_low = shares[1], first_high = shares[2], zero = mean(scores == 0),

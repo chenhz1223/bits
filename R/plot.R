@@ -87,7 +87,7 @@ plot.bits_fit <- function(x, type = c("strength", "heatmap", "shape"), pairs = 1
   if (type == "shape") check_trees(x, "The shape plot")
   switch(type,
          strength = plot_strength(summary(x, level = level), pairs, level),
-         heatmap = plot_heatmap(colMeans(x$scores), names(x$predictors)),
+         heatmap = plot_heatmap(mean_scores(x$scores), names(x$predictors)),
          shape = plot_shape(x, if (is.null(pair)) highest_pair(x) else pair, level))
 }
 
@@ -125,7 +125,7 @@ highest_pair <- function(fit) {
   if (all(fit$scores == 0)) {
     stop("No positive pair scores, so there is no highest pair to draw. Name two predictors in `pair`.", call. = FALSE)
   }
-  highest <- pair_table(names(fit$predictors))[leaders(colMeans(fit$scores)), ]
+  highest <- pair_table(names(fit$predictors))[leaders(mean_scores(fit$scores)), ]
   if (nrow(highest) > 1) {
     stop("Several pairs share the highest average score: ", paste0("`", highest$pair, "`", collapse = ", "),
          ". Name two predictors in `pair`.", call. = FALSE)

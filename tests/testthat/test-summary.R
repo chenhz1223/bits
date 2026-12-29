@@ -184,3 +184,22 @@ test_that("a fit saved with version 0.3.0 gives the same table", {
   expect_identical(actual, expected)
   expect_output(print(saved$fit), "site : x1", fixed = TRUE)
 })
+
+test_that("ranking the draws in blocks gives the same shares as ranking them at once", {
+  set.seed(4)
+  # many ties and zeros, and more draws than fit in one block
+  scores <- as.data.frame(matrix(sample(0:3, 906 * 6, replace = TRUE), 906))
+  scores[c(1, 250, 906), ] <- 0
+  place <- rank_pairs(scores)
+  chain <- rep(1:3, each = 302)
+  counted <- count_places(scores, 3, top = 2)
+  expect_identical(counted$first, unname(colMeans(place == 1)))
+  expect_identical(unname(counted$in_top), unname(colMeans(place <= 2)))
+  expect_equal(counted$first_by_chain, unname(rowsum((place == 1) + 0, chain)) / 302, ignore_attr = TRUE)
+  expect_equal(counted$no_first, mean(rowSums(place == 1) == 0))
+  expect_equal(counted$tied_first, mean(rowSums(place == 1) > 1))
+  expect_null(count_places(scores, NA)$first_by_chain)
+  # the last block has one draw
+  expect_identical(count_places(scores[1:201, ], 1)$first, unname(colMeans(place[1:201, ] == 1)))
+  expect_identical(mean_scores(scores), colMeans(scores))
+})

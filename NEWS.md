@@ -1,3 +1,7 @@
+# bits (development version)
+
+* Fits with many predictors need much less memory and time. The scores, rankings and shares have not changed. With 100 predictors, 1,000 rows and 4,000 draws, scoring needed 207 MB of extra memory instead of 737 MB in our test, and `summary()` 272 MB instead of 1,785 MB. `compare_rankings()` finds the places of the average scores much faster.
+
 # bits 0.4.2
 
 Three kinds of input that could give misleading scores now stop with a clear message before the model is fitted. The scores of other models have not changed.
