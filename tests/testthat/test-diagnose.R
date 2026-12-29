@@ -49,11 +49,15 @@ test_that("always 0, stuck chains and one chain are told apart, and never look l
   half <- cbind(rep(0, 100), noise(0.5, 1, 100, 1))
   d <- diagnose_interactions(hand_fit(zero = zero, stuck = stuck, half = half))
   expect_equal(d$pair, c("stuck", "half", "zero"))
-  expect_equal(d$problem, c("every chain always gives the same score", "1 of 2 chains always gives the same score",
+  expect_equal(d$problem, c("each chain is constant, and the chains disagree",
+                            "1 of 2 chains always gives the same score",
                             "always scores 0"))
   expect_true(all(is.na(d[d$pair != "half", c("mcse", "rhat", "ess_bulk", "ess_tail")])))
   expect_equal(c(d$chain_low[1], d$chain_high[1]), c(1, 2))
   expect_output(print(d), "`zero`: always scores 0.", fixed = TRUE)
+
+  same <- diagnose_interactions(hand_fit(same = matrix(1, 100, 2)))
+  expect_equal(same$problem, "every draw gives the same score")
 
   one <- diagnose_interactions(hand_fit(x = noise(1, 1, chains = 1)))
   expect_true(all(is.na(one[c("rhat", "chain_low", "chain_high", "first_low", "first_high")])))

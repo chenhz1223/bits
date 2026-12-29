@@ -146,11 +146,14 @@ outcome_scale <- function(bart_model, n_chains) {
 #'
 #' **Treatments given within clinics.** If you want to know whether a clinic characteristic changes a treatment
 #' effect, let the effect vary between clinics:
-#' `y ~ bart(treatment + clinic_size + age) + (1 + treatment | clinic)`. With `(1 | clinic)`, ordinary differences
-#' between clinics can look like an interaction. Heisig and Schaeffer (2019) explain this for mixed models.
-#' `stan4bart` then warns that `treatment` is in both parts of the model and that some results may be
-#' uninterpretable. The two parts share the treatment effect, so a real interaction with a clinic characteristic can
-#' get a lower score.
+#' `y ~ bart(treatment + clinic_size + age) + (1 + treatment | clinic)`. The random intercept, `1`,
+#' allows each clinic its own baseline. If treatment varies within clinics, the random slope, `treatment`, also allows
+#' its effect to vary between clinics. Without the slope, ordinary differences in the treatment effect can look like an
+#' interaction. Heisig and Schaeffer (2019) explain this for mixed models.
+#'
+#' `bits` only scores the part inside `bart()`. With the slope, the two parts share the treatment effect, which can
+#' change the score: a real interaction with a clinic characteristic can score lower. `stan4bart` also warns that
+#' `treatment` is in both parts and that some results may be uninterpretable.
 #'
 #' **Score.** For each draw, the signed SHAP interaction values of a pair are added over the trees.
 #' The score is the absolute value of that sum, averaged over the observations. Effects that cancel

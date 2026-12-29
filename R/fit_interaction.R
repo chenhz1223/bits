@@ -91,20 +91,24 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
 
 #' @export
 print.bits_fit <- function(x, ...) {
-  n_chains <- length(x$scale)
+  n_chains <- fit_info(x)$chains
+  sampler <- if (is.na(n_chains)) paste(nrow(x$scores), "draws from an unknown number of chains")
+             else paste0(n_chains, if (n_chains == 1) " chain with " else " chains with ", nrow(x$scores) / n_chains,
+                         " draws each")
   pairs <- summary(x)
   shown <- utils::head(pairs, 5)
   cat("BART model with interaction scores\n",
       x$formula, "\n",
       nrow(x$X), " rows, ", length(x$predictors), " scored predictors, ",
-      n_chains, if (n_chains == 1) " chain with " else " chains with ", nrow(x$scores) / n_chains, " draws each\n",
+      sampler, "\n",
       paste0(info_lines(fit_info(x)), "\n"), "\n",
-      "Highest ", nrow(shown), " of ", nrow(pairs), " pairs, with 95% intervals. ",
+      "Highest ", nrow(shown), " of ", nrow(pairs), " pairs, with 95% posterior score intervals. ",
       "`first` and `top3` are shares of the draws:\n", sep = "")
   print(shown, digits = 2, row.names = FALSE)
-  if (n_chains > 1) {
-    cat("\n`first_se` is the standard error of `first`. If it is large for the highest pair, a new fit could rank\n",
-        "the pairs differently. More chains make it smaller: see ?summary.bits_fit\n", sep = "")
+  if (isTRUE(n_chains > 1)) {
+    cat("\n`first_se` estimates Monte Carlo uncertainty in the share of draws in which a pair ranks first.\n",
+        "Check diagnose_interactions(fit). If chains disagree, increase `warmup` and `draws` and check again.\n",
+        "If they agree but the share is still too imprecise for your decision, consider more chains.\n", sep = "")
   }
   invisible(x)
 }

@@ -3,6 +3,7 @@
 # four draws of three pairs. In the last draw no tree holds an interaction, so every score is 0
 hand_made <- list(scores = data.frame(`b : a` = c(1, 2, 1, 0), `c : a` = c(4, 1, 5, 0), `c : b` = c(3, 0, 6, 0),
                                       check.names = FALSE))
+hand_made$info <- list(chains = 1)
 hand_made$predictors <- list(a = list(columns = 1), b = list(columns = 2), c = list(columns = 3))
 class(hand_made) <- "bits_fit"
 
@@ -32,16 +33,16 @@ test_that("pairs that tie for first both count", {
 
 test_that("`first_se` is the standard error of the ranking share between chains", {
   two <- hand_made
-  two$scale <- c(1, 1)
+  two$info$chains <- 2
   # c : a wins draw 1 and b : a draw 2, in chain 1. c : b wins draw 3, in chain 2. So each share is 0.5 in one chain
   # and 0 in the other: a standard deviation of 0.5 / sqrt(2), divided by sqrt(2)
   expect_equal(summary(two)$first_se, c(0.25, 0.25, 0.25))
   two$scores <- rbind(two$scores, two$scores[c(1, 1), ])  # three chains, and c : a wins all of the last one
-  two$scale <- c(1, 1, 1)
+  two$info$chains <- 3
   s <- summary(two)
   expect_equal(s$first_se[s$pair == "c : a"], sd(c(0.5, 0, 1)) / sqrt(3))
   # with one chain there is nothing to compare
-  two$scale <- 1
+  two$info$chains <- 1
   expect_true(all(is.na(summary(two)$first_se)))
 })
 
@@ -116,7 +117,7 @@ test_that("a highest pair with many categories gets a note", {
   # one winner in every draw: without categories, with two and with three
   only <- function(pair) { fit$scores[] <- 0; fit$scores[[pair]] <- 1; ranking_notes(summary(fit)) }
   expect_length(only("b : a"), 0)
-  expect_match(only("c : a"), "`c : a` ranks first, but `c` has 3 categories. Such pairs", fixed = TRUE)
+  expect_match(only("c : a"), "`c : a` ranks first, but `c` has 3 categories. Pairs involving", fixed = TRUE)
   # both predictors
   fit$predictors$a <- predictor("1", "2", "3", "4")
   expect_match(only("c : a"), "but `c` has 3 categories and `a` has 4 categories.", fixed = TRUE)
@@ -127,10 +128,55 @@ test_that("a highest pair with many categories gets a note", {
   expect_match(notes, "`b : a` ranks first, but `a` has 4", fixed = TRUE, all = FALSE)
 })
 
+test_that("pairs that share the highest place are all named, in any order of the predictors", {
+  # two pairs with the same average and the same share, and no tie within a draw. `site` has three categories
+  tied <- hand_made
+  tied$predictors <- list(a = list(), b = list(), site = list(categories = c("x", "y", "z")))
+  tied$scores <- data.frame(`b : a` = c(1, 0), `site : a` = c(0, 1), `site : b` = 0, check.names = FALSE)
+  notes <- ranking_notes(summary(tied))
+  expect_equal(notes[1:2], c("`b : a` and `site : a` share the highest average score.",
+                             "`b : a` and `site : a` rank first in the same number of draws."))
+  expect_match(notes[3], "`site : a` ranks first, but `site` has 3 categories", fixed = TRUE)
+  tied$predictors <- tied$predictors[c("site", "a", "b")]
+  tied$scores <- data.frame(`a : site` = c(0, 1), `b : site` = 0, `b : a` = c(1, 0), check.names = FALSE)
+  expect_match(ranking_notes(summary(tied))[3], "`a : site` ranks first, but `site` has 3 categories", fixed = TRUE)
+  expect_error(highest_pair(tied), "share the highest average score: `a : site`, `b : a`", fixed = TRUE)
+  # a tie only in the average, and only in the first places
+  tied$scores <- data.frame(`a : site` = c(3, 0, 0), `b : site` = 0, `b : a` = c(1, 1, 1), check.names = FALSE)
+  expect_match(ranking_notes(summary(tied)), "share the highest average", all = FALSE)
+  expect_false(any(grepl("same number", ranking_notes(summary(tied)))))
+  tied$scores <- data.frame(`a : site` = c(0, 2), `b : site` = 0, `b : a` = c(1, 0), check.names = FALSE)
+  expect_match(ranking_notes(summary(tied)), "same number of draws", all = FALSE)
+  expect_false(any(grepl("share the highest", ranking_notes(summary(tied)))))
+  # rounding does not break a tie, and 0 never leads
+  expect_equal(leaders(c(0.1 + 0.2, 0.3, 0)), 1:2)
+  expect_length(leaders(c(0, 0)), 0)
+})
+
+test_that("without known chains, only the numbers that need them are missing", {
+  fit <- readRDS(test_path("fixtures", "fit_v0.3.0.rds"))$fit
+  known <- summary(fit)
+  fit$settings$chains <- 3
+  unknown <- summary(fit)
+  expect_true(all(is.na(unknown$first_se)))
+  expect_equal(as.data.frame(unknown)[1:6], as.data.frame(known)[1:6], ignore_attr = TRUE)
+  shown <- capture.output(print(fit))
+  expect_match(shown, "draws from an unknown number of chains", fixed = TRUE, all = FALSE)
+  expect_match(shown, "so `first_se` is missing", fixed = TRUE, all = FALSE)
+  expect_false(any(grepl("consider more chains", shown)))
+})
+
 test_that("a fit saved with version 0.3.0 gives the same table", {
   saved <- readRDS(test_path("fixtures", "fit_v0.3.0.rds"))
   s <- summary(saved$fit)
   attr(s, "ranking") <- NULL
-  expect_identical(structure(s, class = "data.frame"), saved$summary)
+  actual <- structure(s, class = "data.frame")
+  expected <- saved$summary
+  expect_identical(names(actual), names(expected))
+  # sd() rounds the last digit differently on other computers. All other columns are exactly the same
+  expect_equal(actual$first_se, expected$first_se, tolerance = 1e-12)
+  actual$first_se <- NULL
+  expected$first_se <- NULL
+  expect_identical(actual, expected)
   expect_output(print(saved$fit), "site : x1", fixed = TRUE)
 })

@@ -47,15 +47,24 @@ print(summary(fit), digits = 2)
 6    weight : age 0.0092  0.00 0.030     0 0.29        0
 ```
 
-`mean`, `lower` and `upper` are the average score and its 95% interval. `first` and `top3` are the shares of posterior draws in which the pair ranks first or in the first 3. `first_se` warns of an unstable ranking: see `?summary.bits_fit`.
+`mean`, `lower` and `upper` are the average score and its 95% posterior score interval. `first` and `top3` are the shares of posterior draws in which the pair ranks first or in the first 3. `first_se` estimates how exact the share `first` is with this number of draws: see `?summary.bits_fit`.
 
 The real pair stands out. Its true score in this dataset is 0.349. Your numbers may differ slightly on another computer or with other package versions.
 
-Without groups, leave out the group term: `y ~ age + dose + weight + marker`. Start with the default 4 chains. If `diagnose_interactions(fit)` shows that they disagree, use longer chains. `?summary.bits_fit` explains when to use more chains instead.
+Without groups, leave out the group term: `y ~ age + dose + weight + marker`.
+
+To see whether the chains agree, install the optional package `posterior` once:
+
+``` r
+install.packages("posterior")
+diagnose_interactions(fit)
+```
+
+Start with the default 4 chains. If they disagree, use longer chains. `?summary.bits_fit` explains when to use more chains instead.
 
 `plot(fit)` shows the same scores:
 
-<img src="man/figures/README-strength.png" width="600" alt="Average score and 95% interval of each pair. The pair marker and dose is far above the others.">
+<img src="man/figures/README-strength.png" width="600" alt="Average score and 95% posterior score interval of each pair. The pair marker and dose is far above the others.">
 
 `plot(fit, type = "shape")` shows how the interaction value of the highest pair changes with its two predictors. Here, the interaction raises the outcome when `dose` and `marker` are both high or both low, and lowers it when one is high and the other low:
 
@@ -75,7 +84,7 @@ See `?calc.interaction` for the details.
 
 ## Limits
 
-- **Scores are never negative, so some pair always comes first.** With the interaction removed from the example above, the highest pair scored 0.020. Look at how far a pair stands out, not only at its rank. `bits` does not give a cutoff or a significance test.
+- **A pair can come first without an interaction.** A draw with a positive score has at least one leader, even if nothing interacts. Positive ties share first place. An all-zero draw has no leader. With the interaction removed from the example above, the highest pair scored 0.020. Look at how far a pair stands out, not only at its rank. `bits` does not give a cutoff or a significance test.
 - **It can miss weak interactions in small data.** We simulated 100 datasets per setting, with 10 predictors and the default trees. With 200 rows, the real pair came first in 17 of 100 datasets when the interaction was weak, 90 when it was medium and 100 when it was strong. With 500 rows it was 83, 100 and 100.
 - **Correlated predictors and curved effects cause wrong rankings.** For the same medium interaction and 200 rows, the real pair came first in 22 of 100 datasets with predictors correlated at 0.6, and in 76 with strongly curved effects.
 - **Variables that do not interact can come first.** With no interaction at all, the two predictors with the strongest effects of their own came first in 21 to 52 of 100 datasets, depending on the setting.

@@ -51,8 +51,10 @@ without any interaction, with 200 rows. The highest pair included a predictor wi
 and 86\% of the datasets with 4, 10 and 20 predictors, although only 50\%, 20\% and 19\% of the pairs did. So
 look at the size of the score and not only at the rank. We also tried to correct the ranking by comparing
 the scores with those from shuffled data. This caused many false alarms or missed most real interactions
-with 10 or 20 predictors, so \code{bits} does not do it. If such a predictor is in the pair with the highest average or
-the most first places, a note under the table says so, except with \code{categories = "separate"}.
+with 10 or 20 predictors, so \code{bits} does not do it. With 3 categories, 4 predictors and no interaction, the highest
+pair included that predictor in 94 of 100 other datasets, although only half of the pairs did.
+If a predictor with more than two categories is in a pair with the highest average or the most first places, a note
+under the table says so, except with \code{categories = "separate"}.
 
 A pair with a score of 0 in a draw does not count as first or in the top there. The column \code{first}
 can therefore add up to less than 1. Pairs that tie for a place all get it, so the column can also add up to
@@ -61,9 +63,11 @@ more than 1.
 The pair with the highest average score is not always the one that ranks first most often. For example, a pair with
 a very high score in a few draws can have the highest average, while another pair is slightly ahead in most draws.
 The rows are in the order of the average score. If the two pairs differ, a note under the printed table names both.
-Notes also say in how many draws no pair scored above 0, and in how many several pairs tied for first.
+Notes also say when several pairs share the highest average or the most first places, in how many draws no pair
+scored above 0, and in how many several pairs tied for first.
 
-\code{first_se} warns of an unstable ranking. It is the standard error of the share \code{first}: the standard deviation
+\code{first_se} estimates the Monte Carlo uncertainty of the share \code{first}: how exact it is with a limited number of
+draws. A large value warns of an unstable ranking. It is the standard error of the share: the standard deviation
 of the share between the chains, divided by the square root of the number of chains. It estimates how much
 the share would vary if the whole fit were repeated with other seeds. In our simulation, the share of the
 highest pair in a second fit was within 3 standard errors of the first in 91\% to 95\% of the datasets. It is
@@ -74,22 +78,32 @@ A small value does not prove that the ranking is stable.
 \strong{How long to run the sampler.} Start with the default 4 chains. If \code{\link[=diagnose_interactions]{diagnose_interactions()}} shows that the chains
 disagree, run longer chains, with more \code{warmup} and more \code{draws}. If the chains agree but \code{first_se} is still too
 large for your question, add more \code{chains}. We fitted 100 simulated datasets with 200 rows and 10 predictors twice
-with each setting, using different seeds. A ranking counted as repeatable if no share for ranking first changed by
-more than 0.10. As many draws were thrown away as were kept:\tabular{llllll}{
-   Chains x kept draws \tab Repeatable ranking \tab Same highest pair \tab Real pair highest \tab Median R-hat \tab Seconds \cr
+with each setting, using different seeds. The first-place shares counted as repeatable if none of them changed by
+more than 0.10. The leader is the pair with the highest average score. As many draws were thrown away as were kept:\tabular{llllll}{
+   Chains x draws \tab Repeatable first-place shares \tab Same leader \tab Real pair led \tab Median split R-hat (original) \tab Seconds \cr
    4 x 1,000 (default) \tab 76 of 100 \tab 75 of 100 \tab 43 of 80 \tab 1.10 \tab 1.3 \cr
    4 x 2,500 \tab 88 of 100 \tab 82 of 100 \tab 45 of 80 \tab 1.04 \tab 3.4 \cr
+   10 x 1,000 \tab 85 of 100 \tab 83 of 100 \tab 42 of 80 \tab 1.12 \tab 3.3 \cr
    4 x 10,000 \tab 94 of 100 \tab 96 of 100 \tab 45 of 80 \tab 1.01 \tab 13.7 \cr
    40 x 1,000 \tab 98 of 100 \tab 91 of 100 \tab 45 of 80 \tab 1.14 \tab 12.7 \cr
 }
 
 
-For about the same time, long chains and many chains did similarly well, but only long chains lowered R-hat (an
-older form, for the highest pair). Neither clearly found the real pair more often. The order "longer first, then
-more" is our judgment. We did not test it as a procedure.
+For about the same time, long chains and many chains did similarly well, but only long chains lowered R-hat. This
+is the original R-hat of the leader, not the newer one that \code{\link[=diagnose_interactions]{diagnose_interactions()}} shows. Both settings found the
+real pair in the same 45 datasets. The order "longer first, then more" is our judgment. We did not test it as a
+procedure.
+
+\strong{Repeatable shares do not fix the leader.} With 40 chains, the leader still changed in 9 of the 98 datasets with
+repeatable shares. With the default settings, it changed in 19 of 76.
+
+The default settings gave repeatable shares in 76 of these 100 datasets, in 144 of all 200 datasets of that study,
+and in 65 of 100 new datasets in a second study.
 
 The intervals describe the spread of the draws. In our simulations they often missed the true score,
 so do not read them as reliable 95\% intervals.
+
+If a fit from version 0.3 does not say which draws belong to which chain, \code{first_se} is \code{NA}.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}

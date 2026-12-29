@@ -15,8 +15,8 @@ compare_pairs(fit, pair1, pair2, margin = 0, level = 0.95)
 \item{pair1, pair2}{The two pairs, each as the names of two predictors, such as \code{c("dose", "marker")}. The order of
 the two names does not matter.}
 
-\item{margin}{The smallest difference that matters to you, in the units of the scores. Smaller differences count as
-the same.}
+\item{margin}{The smallest difference that matters to you, in the units of the scores. Differences up to
+\code{margin} count as the same, also a difference of exactly \code{margin} in either direction.}
 
 \item{level}{Width of the interval for the difference, such as 0.95 for a 95\% interval.}
 
@@ -40,7 +40,8 @@ limited.
 \item \code{rhat}, \code{ess_bulk}, \code{ess_tail}: whether the chains agree on the difference. The table does not show them.
 }
 
-\code{mcse}, \code{rhat}, \code{ess_bulk} and \code{ess_tail} need the package \code{posterior}, and are \code{NA} without it.
+\code{mcse}, \code{rhat}, \code{ess_bulk} and \code{ess_tail} need the package \code{posterior}, and are \code{NA} without it. They and
+the chain means are also \code{NA} if a fit from version 0.3 does not say which draws belong to which chain.
 }
 \description{
 Shows how much higher one pair scores than another, and in how many posterior draws. This answers a question that

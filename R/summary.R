@@ -28,8 +28,10 @@
 #' and 86% of the datasets with 4, 10 and 20 predictors, although only 50%, 20% and 19% of the pairs did. So
 #' look at the size of the score and not only at the rank. We also tried to correct the ranking by comparing
 #' the scores with those from shuffled data. This caused many false alarms or missed most real interactions
-#' with 10 or 20 predictors, so `bits` does not do it. If such a predictor is in the pair with the highest average or
-#' the most first places, a note under the table says so, except with `categories = "separate"`.
+#' with 10 or 20 predictors, so `bits` does not do it. With 3 categories, 4 predictors and no interaction, the highest
+#' pair included that predictor in 94 of 100 other datasets, although only half of the pairs did.
+#' If a predictor with more than two categories is in a pair with the highest average or the most first places, a note
+#' under the table says so, except with `categories = "separate"`.
 #'
 #' A pair with a score of 0 in a draw does not count as first or in the top there. The column `first`
 #' can therefore add up to less than 1. Pairs that tie for a place all get it, so the column can also add up to
@@ -38,9 +40,11 @@
 #' The pair with the highest average score is not always the one that ranks first most often. For example, a pair with
 #' a very high score in a few draws can have the highest average, while another pair is slightly ahead in most draws.
 #' The rows are in the order of the average score. If the two pairs differ, a note under the printed table names both.
-#' Notes also say in how many draws no pair scored above 0, and in how many several pairs tied for first.
+#' Notes also say when several pairs share the highest average or the most first places, in how many draws no pair
+#' scored above 0, and in how many several pairs tied for first.
 #'
-#' `first_se` warns of an unstable ranking. It is the standard error of the share `first`: the standard deviation
+#' `first_se` estimates the Monte Carlo uncertainty of the share `first`: how exact it is with a limited number of
+#' draws. A large value warns of an unstable ranking. It is the standard error of the share: the standard deviation
 #' of the share between the chains, divided by the square root of the number of chains. It estimates how much
 #' the share would vary if the whole fit were repeated with other seeds. In our simulation, the share of the
 #' highest pair in a second fit was within 3 standard errors of the first in 91% to 95% of the datasets. It is
@@ -51,22 +55,32 @@
 #' **How long to run the sampler.** Start with the default 4 chains. If [diagnose_interactions()] shows that the chains
 #' disagree, run longer chains, with more `warmup` and more `draws`. If the chains agree but `first_se` is still too
 #' large for your question, add more `chains`. We fitted 100 simulated datasets with 200 rows and 10 predictors twice
-#' with each setting, using different seeds. A ranking counted as repeatable if no share for ranking first changed by
-#' more than 0.10. As many draws were thrown away as were kept:
+#' with each setting, using different seeds. The first-place shares counted as repeatable if none of them changed by
+#' more than 0.10. The leader is the pair with the highest average score. As many draws were thrown away as were kept:
 #'
-#' | Chains x kept draws | Repeatable ranking | Same highest pair | Real pair highest | Median R-hat | Seconds |
+#' | Chains x draws | Repeatable first-place shares | Same leader | Real pair led | Median split R-hat (original) | Seconds |
 #' |---|---|---|---|---|---|
 #' | 4 x 1,000 (default) | 76 of 100 | 75 of 100 | 43 of 80 | 1.10 | 1.3 |
 #' | 4 x 2,500 | 88 of 100 | 82 of 100 | 45 of 80 | 1.04 | 3.4 |
+#' | 10 x 1,000 | 85 of 100 | 83 of 100 | 42 of 80 | 1.12 | 3.3 |
 #' | 4 x 10,000 | 94 of 100 | 96 of 100 | 45 of 80 | 1.01 | 13.7 |
 #' | 40 x 1,000 | 98 of 100 | 91 of 100 | 45 of 80 | 1.14 | 12.7 |
 #'
-#' For about the same time, long chains and many chains did similarly well, but only long chains lowered R-hat (an
-#' older form, for the highest pair). Neither clearly found the real pair more often. The order "longer first, then
-#' more" is our judgment. We did not test it as a procedure.
+#' For about the same time, long chains and many chains did similarly well, but only long chains lowered R-hat. This
+#' is the original R-hat of the leader, not the newer one that [diagnose_interactions()] shows. Both settings found the
+#' real pair in the same 45 datasets. The order "longer first, then more" is our judgment. We did not test it as a
+#' procedure.
+#'
+#' **Repeatable shares do not fix the leader.** With 40 chains, the leader still changed in 9 of the 98 datasets with
+#' repeatable shares. With the default settings, it changed in 19 of 76.
+#'
+#' The default settings gave repeatable shares in 76 of these 100 datasets, in 144 of all 200 datasets of that study,
+#' and in 65 of 100 new datasets in a second study.
 #'
 #' The intervals describe the spread of the draws. In our simulations they often missed the true score,
 #' so do not read them as reliable 95% intervals.
+#'
+#' If a fit from version 0.3 does not say which draws belong to which chain, `first_se` is `NA`.
 #'
 #' @return A data frame, which prints with the notes described above. Its columns are:
 #' * `pair`: the two predictors.
@@ -96,18 +110,25 @@ summary.bits_fit <- function(object, level = 0.95, top = 3, ...) {
   result <- data.frame(pair = colnames(scores), mean = colMeans(scores), lower = ends[1, ], upper = ends[2, ],
                        first = colMeans(place == 1), in_top = colMeans(place <= top))
   names(result)[6] <- paste0("top", top)
-  result$first_se <- share_error(place == 1, chains = length(object$scale))
+  chains <- fit_info(object)$chains
+  result$first_se <- share_error(place == 1, chains)
   result <- result[order(-result$mean), ]
   rownames(result) <- NULL
   # about the whole fit, for the notes under the printed table
   winners <- rowSums(place == 1)
-  highest <- c(result$pair[1], result$pair[which.max(result$first)])
-  many <- many_categories(object$predictors, unique(highest), colnames(scores))
+  highest_mean <- result$pair[leaders(result$mean)]
+  highest_first <- result$pair[leaders(result$first)]
+  many <- many_categories(object$predictors, union(highest_mean, highest_first), colnames(scores))
   attr(result, "ranking") <- list(no_first = mean(winners == 0), tied_first = mean(winners > 1),
-                                  highest_mean = highest[1], highest_first = highest[2], many_categories = many)
+                                  highest_mean = highest_mean, highest_first = highest_first, many_categories = many,
+                                  chains_known = !is.na(chains))
   class(result) <- c("bits_summary", "data.frame")
   result
 }
+
+# Which values are the highest, without those that are 0. Several if they tie, so that the order of the pairs never
+# decides. Rounding differs between computers in the last digits, so nearly equal values count as equal
+leaders <- function(values) which(values > 0 & values >= max(values) * (1 - 1e-12))
 
 # For each of the given pairs, the predictors with more than two categories and their numbers of categories. `all_pairs`
 # has the names of all pairs, in the order of the scores
@@ -148,27 +169,37 @@ ranking_notes <- function(ranking) {
     return("No positive pair scores: no pair scored above 0 in any draw, so there is no ranking.")
   }
   percent <- function(share) paste0(signif(100 * share, 2), "%")
+  listed <- function(pairs) paste0("`", pairs, "`", collapse = " and ")
+  one_mean <- length(about$highest_mean) == 1
+  one_first <- length(about$highest_first) == 1
   c(if (about$no_first > 0) paste0("No pair scored above 0 in ", percent(about$no_first), " of the draws."),
     if (about$tied_first > 0) paste0("Several pairs tied for first in ", percent(about$tied_first),
                                      " of the draws. Each of them counts as first."),
-    if (about$highest_mean != about$highest_first) {
-      paste0("`", about$highest_mean, "` has the highest average score, but `", about$highest_first,
-             "` ranks first in more draws.")
+    if (!any(about$highest_mean %in% about$highest_first)) {
+      paste0(listed(about$highest_mean), if (one_mean) " has" else " share", " the highest average score, but ",
+             listed(about$highest_first), if (one_first) " ranks" else " rank", " first in more draws.")
+    } else {
+      c(if (!one_mean) paste(listed(about$highest_mean), "share the highest average score."),
+        if (!one_first) paste(listed(about$highest_first), "rank first in the same number of draws."))
     },
     unlist(lapply(names(about$many_categories), function(pair) {
       counts <- about$many_categories[[pair]]
       if (length(counts) == 0) return(NULL)
-      place <- if (pair == about$highest_first) "ranks first" else "has the highest average score"
+      place <- if (pair %in% about$highest_first) "ranks first" else "has the highest average score"
       paste0("`", pair, "` ", place, ", but ",
              paste0("`", names(counts), "` has ", counts, " categories", collapse = " and "),
-             ". Such pairs tend to rank too high, even without an interaction. See ?summary.bits_fit.")
-    })))
+             ". Pairs involving predictors with several categories can rank unusually high even without an ",
+             "interaction. See ?summary.bits_fit.")
+    })),
+    if (!about$chains_known) {
+      "This fit does not say which draws belong to which chain, so `first_se` is missing."
+    })
 }
 
 # For each pair, the standard error of the share of draws in which it ranks first, from the spread between chains.
 # `first` is draws x pairs, TRUE where the pair ranks first, with the draws of each chain next to each other
 share_error <- function(first, chains) {
-  if (chains < 2) return(NA_real_)
+  if (is.na(chains) || chains < 2) return(NA_real_)
   chain <- rep(seq_len(chains), each = nrow(first) / chains)
   shares <- rowsum(first + 0, chain) / (nrow(first) / chains)  # chains x pairs
   apply(shares, 2, stats::sd) / sqrt(chains)

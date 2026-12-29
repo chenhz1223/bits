@@ -7,8 +7,8 @@
 #' @param fit A fit from [fit_interaction()].
 #' @param pair1,pair2 The two pairs, each as the names of two predictors, such as `c("dose", "marker")`. The order of
 #'   the two names does not matter.
-#' @param margin The smallest difference that matters to you, in the units of the scores. Smaller differences count as
-#'   the same.
+#' @param margin The smallest difference that matters to you, in the units of the scores. Differences up to
+#'   `margin` count as the same, also a difference of exactly `margin` in either direction.
 #' @param level Width of the interval for the difference, such as 0.95 for a 95% interval.
 #' @param x A comparison from `compare_pairs()`.
 #' @param ... Not used.
@@ -39,7 +39,8 @@
 #' * `chain_low`, `chain_high`: the lowest and the highest average difference among the chains.
 #' * `rhat`, `ess_bulk`, `ess_tail`: whether the chains agree on the difference. The table does not show them.
 #'
-#' `mcse`, `rhat`, `ess_bulk` and `ess_tail` need the package `posterior`, and are `NA` without it.
+#' `mcse`, `rhat`, `ess_bulk` and `ess_tail` need the package `posterior`, and are `NA` without it. They and
+#' the chain means are also `NA` if a fit from version 0.3 does not say which draws belong to which chain.
 #'
 #' @examplesIf interactive()
 #' # x3 and x4 interact
@@ -63,14 +64,15 @@ compare_pairs <- function(fit, pair1, pair2, margin = 0, level = 0.95) {
   difference <- fit$scores[[first]] - fit$scores[[second]]
   ends <- quantile(difference, c((1 - level) / 2, (1 + level) / 2), names = FALSE)
   chains <- fit_info(fit)$chains
-  # without known chains, treat the draws as one chain, so that nothing is said about chains
   by_chain <- chain_numbers(matrix(difference, ncol = if (is.na(chains)) 1 else chains))
+  if (is.na(chains)) by_chain[] <- NA_real_  # all of these numbers depend on which draws belong together
   result <- data.frame(pair1 = names(fit$scores)[first], pair2 = names(fit$scores)[second],
                        difference = mean(difference), lower = ends[1], upper = ends[2],
                        p_higher = mean(difference > margin), p_same = mean(abs(difference) <= margin),
                        p_lower = mean(difference < -margin),
                        by_chain[c("mcse", "chain_low", "chain_high", "rhat", "ess_bulk", "ess_tail")])
-  attr(result, "about") <- list(margin = margin, level = level, draws = length(difference), units = fit_info(fit)$units)
+  attr(result, "about") <- list(margin = margin, level = level, draws = length(difference),
+                              units = fit_info(fit)$units, chains_known = !is.na(chains))
   class(result) <- c("bits_comparison", "data.frame")
   result
 }
@@ -106,7 +108,7 @@ print.bits_comparison <- function(x, ...) {
   # the margin becomes part of the names, so that the shares still say what they are
   margin <- format(about$margin)
   names <- if (about$margin == 0) c("P(pair1 > pair2)", "P(pair1 = pair2)", "P(pair1 < pair2)")
-           else paste0(c("P(pair1 > pair2 + ", "P(difference up to ", "P(pair1 < pair2 - "), margin, ")")
+           else paste0(c("P(pair1 > pair2 + ", "P(|difference| <= ", "P(pair1 < pair2 - "), margin, ")")
   gap <- c("", "")  # an empty line between the groups of rows
   table <- rbind(c("Statistic", "Estimate"),
                  c("Mean score difference", scores[1]),
@@ -124,6 +126,8 @@ print.bits_comparison <- function(x, ...) {
   if (!is.na(about$units)) cat("Scores are in the ", about$units, ". ", sep = "")
   cat("P() is the share of the ", about$draws, " posterior draws.\n",
       "This compares scores in the fitted model. It does not test whether either pair really interacts.\n", sep = "")
-  if (!requireNamespace("posterior", quietly = TRUE)) cat("Install the package `posterior` to see the MCSE.\n")
+  if (!about$chains_known) {
+    cat("This fit does not say which draws belong to which chain, so nothing is known about the Monte Carlo error.\n")
+  } else if (!requireNamespace("posterior", quietly = TRUE)) cat("Install the package `posterior` to see the MCSE.\n")
   invisible(x)
 }

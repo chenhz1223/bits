@@ -12,8 +12,10 @@
 #' Each chain starts from the beginning, so the chains should give similar scores. If they don't, the scores and the
 #' ranking could change in a new fit.
 #'
-#' **How to read it.** Start with `chain_low` and `chain_high`. If they are far apart for a pair, or if the ranges of
-#' two pairs overlap, their order is uncertain. `mcse` says how far the average score may be from the one that endless
+#' **How to read it.** Compare each pair's mean score across chains: if `chain_low` and `chain_high` are far apart, the
+#' score is uncertain. To judge the order of two pairs, use [compare_pairs()]. Check the spread of the within-draw
+#' differences and whether the chain means of those differences agree. The ranges of two pairs can overlap here even
+#' when every chain favors the same pair. `mcse` says how far the average score may be from the one that endless
 #' chains would give. Compare it with the differences between pairs that matter to you.
 #'
 #' **What to do.** If `rhat` is well above 1 or the effective numbers of draws are low, use longer chains (`warmup`
@@ -86,7 +88,8 @@ diagnose_draws <- function(scores, first) {
   chains <- ncol(scores)
   stuck <- stuck_chains(scores)
   problem <- if (all(scores == 0)) "always scores 0"
-             else if (stuck == chains) "every chain always gives the same score"
+             else if (all(scores == scores[1])) "every draw gives the same score"
+             else if (stuck == chains) "each chain is constant, and the chains disagree"
              else if (stuck > 0) paste(stuck, "of", chains, "chains always",
                                        if (stuck == 1) "gives" else "give", "the same score")
              else NA_character_

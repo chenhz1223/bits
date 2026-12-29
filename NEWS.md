@@ -1,17 +1,19 @@
 # bits (development version)
 
-* `summary()` and printing a fit now say when the ranking needs a second look: when no pair scored above 0 in some draws, when several pairs tied for first, and when the pair with the highest average score is not the one that ranks first most often. The numbers in the table have not changed.
-* `plot(fit, type = "shape")` asks for a `pair` if no pair scored above 0, instead of drawing the first pair.
+* `summary()` and printing a fit now say when the ranking needs a second look: when no pair scored above 0 in some draws, when several pairs tied for first or share the highest average score, and when the pair with the highest average score is not the one that ranks first most often. The numbers in the table have not changed.
+* `plot(fit, type = "shape")` asks for a `pair` if no pair scored above 0, or if several pairs share the highest average score, instead of drawing the first pair.
 * New function `diagnose_interactions()`. It shows whether the chains agree on the scores of the highest pairs, and how exact the average scores are. It needs the package `posterior`, which is optional.
 * New function `compare_pairs()`. It shows how much higher one pair scores than another, and in how many posterior draws. The difference is taken within each draw, which overlapping intervals in a plot cannot show.
 * A fit now records what you need to understand it later, in `info`: package versions, the type of outcome, the units of the scores, the number of rows left out, warnings during the fit, and which predictors each score belongs to. Printing a fit shows the units and any problems. Fits saved with version 0.3 can still be used.
 * `fit_interaction()` reports divergent transitions, a sign of sampling problems in models with a term outside `bart()`. `stan4bart` records them but gives no warning.
 * Wrong settings now stop with a clear message before the model is fitted: `power`, `base` and `n_trees`, a formula without an outcome, `data` that is not a data frame, and an outcome with only one value. Before, `n_trees = 1.5` was accepted without a message, and so were two values for `power` in models with groups.
 * Models with a term outside `bart()` can now use a function that you defined inside another function, such as `y ~ my_function(x1) + bart(x2 + x3)`. The scores have not changed.
-* If a predictor with more than two categories is in the highest pair, a note under the ranking now warns that such pairs tend to rank too high.
+* If a predictor with more than two categories is in the highest pair, a note under the ranking now warns that such pairs can rank unusually high even without an interaction.
 * The help pages no longer recommend 40 chains for final results. They explain when longer chains help and when more chains help, with the results of our simulation. The defaults have not changed.
 * The help page of `calc.interaction()` explains when to use `(1 + treatment | clinic)`.
-* Plots call their intervals posterior intervals, because in our simulations they often missed the true score.
+* If a fit from version 0.3 does not say which draws belong to which chain, `first_se` is now missing instead of possibly wrong.
+* Printing a fit explains what `first_se` means, and when to use longer chains or more chains.
+* Plots and printed fits call their intervals posterior intervals, because in our simulations they often missed the true score.
 
 # bits 0.3.0
 

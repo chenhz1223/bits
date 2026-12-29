@@ -7,15 +7,24 @@ failed <- vapply(jobs, function(job) is.character(job$fits), NA)
 cat(length(jobs), "of 800 jobs finished,", sum(failed), "failed\n")
 for (job in jobs[failed]) cat("job", job$job$job, ":", job$fits, "\n")
 
+# The pair with the highest average score, or NA if several share it or all scores are 0. The largest change of a
+# share is compared with 0.10 as a number of draws, so that rounding cannot decide. Both were changed after the run, on
+# December 29, 2026
+leader <- function(ranking) {
+  highest <- ranking$pair[ranking$mean > 0 & ranking$mean == max(ranking$mean)]
+  if (length(highest) == 1) highest else NA
+}
 rows <- do.call(rbind, lapply(jobs[!failed], function(job) {
   a <- job$fits[[1]]; b <- job$fits[[2]]
   ra <- a$ranking; rb <- b$ranking[match(a$ranking$pair, b$ranking$pair), ]
-  data.frame(job$job, share_change = max(abs(ra$first - rb$first)), same_top = ra$pair[1] == b$ranking$pair[1],
+  draws <- job$job$chains * job$job$draws
+  count_change <- max(abs(round(draws * ra$first) - round(draws * rb$first)))
+  data.frame(job$job, share_change = count_change / draws, same_top = leader(ra) %in% na.omit(leader(b$ranking)),
              score_change = abs(ra$mean[1] - rb$mean[1]) / mean(c(ra$mean[1], rb$mean[1])),
-             correct = ra$pair[1] == "x4 : x3", seconds = (a$seconds + b$seconds) / 2,
-             rhat = a$rhat, agree = a$agree, share_range = a$share_range)
+             correct = leader(ra) %in% "x4 : x3", seconds = (a$seconds + b$seconds) / 2,
+             rhat = a$rhat, agree = a$agree, share_range = a$share_range,
+             stable = 10 * count_change <= draws)
 }))
-rows$stable <- rows$share_change <= 0.10
 rows$setting <- factor(rows$setting, c("current", "longer", "more chains", "much longer", "many more chains"))
 out <- rows
 out[c("share_change", "score_change", "rhat", "share_range", "seconds")] <-

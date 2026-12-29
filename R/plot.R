@@ -100,7 +100,11 @@ highest_pair <- function(fit) {
   if (all(fit$scores == 0)) {
     stop("No positive pair scores, so there is no highest pair to draw. Name two predictors in `pair`.", call. = FALSE)
   }
-  highest <- pair_table(names(fit$predictors))[which.max(colMeans(fit$scores)), ]
+  highest <- pair_table(names(fit$predictors))[leaders(colMeans(fit$scores)), ]
+  if (nrow(highest) > 1) {
+    stop("Several pairs share the highest average score: ", paste0("`", highest$pair, "`", collapse = ", "),
+         ". Name two predictors in `pair`.", call. = FALSE)
+  }
   pair <- c(highest$second, highest$first)
   # the second one sets the color, so it should not be the one with many categories
   if (length(fit$predictors[[pair[2]]]$categories) > length(category_colors)) pair <- rev(pair)

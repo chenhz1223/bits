@@ -45,8 +45,10 @@ about the same scores? Needs the package \code{posterior}.
 Each chain starts from the beginning, so the chains should give similar scores. If they don't, the scores and the
 ranking could change in a new fit.
 
-\strong{How to read it.} Start with \code{chain_low} and \code{chain_high}. If they are far apart for a pair, or if the ranges of
-two pairs overlap, their order is uncertain. \code{mcse} says how far the average score may be from the one that endless
+\strong{How to read it.} Compare each pair's mean score across chains: if \code{chain_low} and \code{chain_high} are far apart, the
+score is uncertain. To judge the order of two pairs, use \code{\link[=compare_pairs]{compare_pairs()}}. Check the spread of the within-draw
+differences and whether the chain means of those differences agree. The ranges of two pairs can overlap here even
+when every chain favors the same pair. \code{mcse} says how far the average score may be from the one that endless
 chains would give. Compare it with the differences between pairs that matter to you.
 
 \strong{What to do.} If \code{rhat} is well above 1 or the effective numbers of draws are low, use longer chains (\code{warmup}

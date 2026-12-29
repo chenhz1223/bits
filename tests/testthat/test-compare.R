@@ -21,9 +21,14 @@ test_that("the difference is taken within each draw", {
 test_that("differences up to the margin count as the same", {
   r <- compare_pairs(hand_made(), c("a", "b"), c("a", "c"), margin = 1)
   expect_equal(c(r$p_higher, r$p_same, r$p_lower), c(2, 6, 0) / 8)
+  # a difference of exactly 1 or -1 is the same, in either order of the pairs, and a smaller margin tells them apart
+  s <- compare_pairs(hand_made(), c("a", "c"), c("a", "b"), margin = 1)
+  expect_equal(c(s$p_higher, s$p_same, s$p_lower), c(0, 6, 2) / 8)
+  r9 <- compare_pairs(hand_made(), c("a", "b"), c("a", "c"), margin = 0.9)
+  expect_equal(c(r9$p_higher, r9$p_same, r9$p_lower), c(4, 3, 1) / 8)
   shown <- capture.output(print(r))
   expect_match(shown[grepl("^P\\(pair1 >", shown)], "P(pair1 > pair2 + 1)", fixed = TRUE)
-  expect_match(shown[grepl("^P\\(diff", shown)], "P\\(difference up to 1\\) .* 0.750")
+  expect_match(shown[grepl("^P\\(\\|diff", shown)], "P\\(\\|difference\\| <= 1\\) .* 0.750")
   expect_match(shown[grepl("^P\\(pair1 <", shown)], "P(pair1 < pair2 - 1)", fixed = TRUE)
 })
 
@@ -88,7 +93,10 @@ test_that("a saved version 0.3.0 fit can be compared, and unknown units are not 
   expect_match(shown[1], "Pair 1    site : x1", fixed = TRUE)
   expect_false(any(grepl("units|NA", shown)))
   fit$settings$chains <- 3  # the chains are then not known
-  expect_true(is.na(compare_pairs(fit, c("x1", "site"), c("x3", "x4"))$chain_low))
+  unknown <- compare_pairs(fit, c("x1", "site"), c("x3", "x4"))
+  expect_true(all(is.na(unknown[c("mcse", "chain_low", "chain_high", "rhat", "ess_bulk", "ess_tail")])))
+  expect_equal(as.data.frame(unknown)[1:8], as.data.frame(r)[1:8], ignore_attr = TRUE)
+  expect_output(print(unknown), "does not say which draws belong to which chain", fixed = TRUE)
 })
 
 test_that("wrong input is refused", {
