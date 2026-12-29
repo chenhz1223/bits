@@ -30,6 +30,24 @@
 #' 0, most strongly in small datasets, so the values tend to be smaller than the true ones.
 #' The shape plot does not work for a fit with `keep_trees = FALSE`.
 #'
+#' **Use the shape plot to see the form of an interaction, not its size.** We simulated 6,400 datasets in which one
+#' patient characteristic changes the effect of a randomized treatment, with 400 or 1,000 patients in 20 clinics. The
+#' effect changed in a straight line, leveled off, jumped at a threshold, or was U-shaped. `(1 + treatment | clinic)`
+#' was in all models.
+#'
+#' | True shape | Real pair highest | Size of the curve, 1 is correct | Points inside their 95% interval |
+#' |---|---|---|---|
+#' | Straight line | 62% to 100% | 0.30 to 0.86 | 82% to 90% |
+#' | Levels off | 78% to 100% | 0.43 to 0.93 | 84% to 91% |
+#' | Threshold | 76.5% to 100% | 0.49 to 0.94 | 84% to 96% |
+#' | U-shape | 39% to 100% | 0.09 to 0.66 | 57% to 77% |
+#'
+#' Each range covers 8 settings. "Real pair highest" is the share of datasets in which the real pair had the highest
+#' average score. For the size, the heights were doubled first, because they show one half of the effect. The sizes are
+#' medians, and the last column shows averages. The lowest sizes, and the lowest shares for the real pair, were always
+#' in settings with 400 patients and a weak interaction. The typical curve was too flat in every setting, and the
+#' intervals often missed the truth. U-shapes need more data to be found, and look much flatter than they are.
+#'
 #' Points are blue where the second predictor is low, gray near its median and orange where it is high. If
 #' the interaction is a product, `x3 * x4`, the points form a cross: the orange ones rise from left to right
 #' and the blue ones fall. Some shape can appear even when nothing interacts, so look at the ranking and the
@@ -162,7 +180,7 @@ plot_shape <- function(fit, pair, level) {
                             position = spread) +
     ggplot2::geom_point(size = 2, position = spread) +
     colors +
-    ggplot2::labs(x = pair[1], y = paste0("Interaction value (average and ", 100 * level, "% posterior interval)")) +
+    ggplot2::labs(x = pair[1], y = paste0("Interaction value\n(average and ", 100 * level, "% posterior interval)")) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
 }

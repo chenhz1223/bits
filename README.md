@@ -59,6 +59,8 @@ The real pair stands out. Its true score in this dataset is 0.349. Your numbers 
 
 Without groups, leave out the group term: `y ~ age + dose + weight + marker`.
 
+If you study a treatment given within clinics, and its effect may differ between clinics, use `(1 + treatment | clinic)` instead of `(1 | clinic)`. Otherwise, ordinary differences between clinics can look like an interaction. `?calc.interaction` explains this, and the warning that `stan4bart` then shows.
+
 `plot(fit)` shows the same scores:
 
 <img src="man/figures/README-strength.png" width="600" alt="Average score and 95% posterior score interval of each pair. The pair marker and dose is far above the others.">
@@ -127,6 +129,8 @@ See `?calc.interaction` for the details.
 ## Limits
 
 - **A pair can come first without an interaction.** A draw with a positive score has at least one leader, even if nothing interacts. Positive ties share first place. An all-zero draw has no leader. With the interaction removed from the example above, the highest pair scored 0.020. Look at how far a pair stands out, not only at its rank. `bits` does not give a cutoff or a significance test.
+- **It finds interactions better than it measures them.** We simulated 6,400 datasets with a randomized treatment and one patient characteristic that changes its effect. With 1,000 patients, the real pair had the highest average score in 85.5% to 100% of the datasets. With 400 patients, it was 90.5% to 100% for a strong interaction and 39% to 84.5% for a weak one. But the typical estimated curve was too flat in every setting, most of all for U-shaped effects: see `?plot.bits_fit`.
+- **Finding out why clinics differ takes many clinics.** With `(1 + treatment | clinic)`, a clinic characteristic that really changed the treatment effect was in the highest pair in at least 80% of the simulated datasets only with 40 clinics, or with 20 clinics of about 50 patients. With `(1 | clinic)` and about 50 patients per clinic, some pair ranked first in more than half of the draws in 13.5% to 81.5% of the datasets, although no clinic characteristic mattered.
 - **It can miss weak interactions in small data.** We simulated 100 datasets per setting, with 10 predictors and the default trees. With 200 rows, the real pair came first in 17 of 100 datasets when the interaction was weak, 90 when it was medium and 100 when it was strong. With 500 rows it was 83, 100 and 100.
 - **Correlated predictors and curved effects cause wrong rankings.** For the same medium interaction and 200 rows, the real pair came first in 22 of 100 datasets with predictors correlated at 0.6, and in 76 with strongly curved effects.
 - **Variables that do not interact can come first.** With no interaction at all, the two predictors with the strongest effects of their own came first in 21 to 52 of 100 datasets, depending on the setting.

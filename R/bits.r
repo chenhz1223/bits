@@ -151,9 +151,20 @@ outcome_scale <- function(bart_model, n_chains) {
 #' its effect to vary between clinics. Without the slope, ordinary differences in the treatment effect can look like an
 #' interaction. Heisig and Schaeffer (2019) explain this for mixed models.
 #'
-#' `bits` only scores the part inside `bart()`. With the slope, the two parts share the treatment effect, which can
-#' change the score: a real interaction with a clinic characteristic can score lower. `stan4bart` also warns that
-#' `treatment` is in both parts and that some results may be uninterpretable.
+#' We tested this in 4,800 simulated datasets with a randomized yes/no treatment, 10 predictors and treatment effects
+#' that vary between clinics. In half of them, no clinic characteristic changed the effect. There, some pair still
+#' ranked first in more than half of the draws:
+#' * with `(1 | clinic)` and about 50 patients per clinic, in 13.5% to 81.5% of the datasets, depending on the setting.
+#'   With about 10 patients per clinic, it was 0% to 7.5%.
+#' * with `(1 + treatment | clinic)`, in 0% to 11%.
+#'
+#' The slope has a price: it makes a real interaction with a clinic characteristic harder to find. With the slope, the
+#' real pair had the highest average score in at least 80% of the datasets only with 40 clinics, or with 20 clinics of
+#' about 50 patients. With 10 clinics, it was 43% to 77%. The interaction also looked smaller than it was.
+#'
+#' With the slope, `stan4bart` warns that `treatment` is in both parts of the model and that some results may be
+#' uninterpretable. The two parts share the treatment effect, so do not read the coefficients of either part on their
+#' own. `bits` does not use them. The results above come from models with this warning.
 #'
 #' **Score.** For each draw, the signed SHAP interaction values of a pair are added over the trees.
 #' The score is the absolute value of that sum, averaged over the observations. Effects that cancel
@@ -165,6 +176,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #' * Scores are in the units of the outcome, so they change if you change its units. Compare pairs
 #'   within one model, not between models with different outcomes.
 #' * SHAP splits an interaction equally between the two variables. A score covers one half.
+#' * Use the scores to find interactions, not to measure them. In our simulations, `bits` often ranked the real pair
+#'   first but showed the interaction as too small. See [plot.bits_fit()].
 #'
 #' **Limits.**
 #' * Only predictors inside `bart()` are scored. A predictor outside it enters as a straight line.
