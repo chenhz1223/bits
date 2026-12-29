@@ -4,7 +4,7 @@
 
 It supports grouped data, such as patients within clinics, through a random effect for the group.
 
-**Status:** version 0.4.0. Functions may still change.
+**Status:** version 0.4.1. Functions may still change.
 
 ## Installation
 
@@ -131,7 +131,9 @@ See `?calc.interaction` for the details.
 - **Categorical predictors with many categories rank too high.** With no interaction at all, 200 rows and 4, 10 or 20 predictors, a pair with a 6-category predictor came first in 86 to 96 of 100 datasets, although only 19% to 50% of the pairs had one. We tried two corrections with shuffled data and one with a different prior. None of them passed all the rules we had set beforehand.
 - **The ranking can change if you fit the model again.** With 10 predictors and the default 4 chains, the shares of first places changed by at most 0.10 in 76% and 65% of the datasets in two simulations. With 40 chains it was 98% and 99%, and with 4 chains that were 10 times as long 94% in the first one. This makes the ranking more repeatable, not more correct.
 - **Scores are often too small, and the intervals are not reliable.** With 200 rows, a medium interaction scored 38% of its true size on average. The 95% intervals contained the true score in 23 to 93 of 100 datasets, depending on the setting.
-- **A linear model can do better.** A linear mixed model with all product terms ranked the real pair first as often or more often in most settings, but it was given the exact shape of the interaction. `bits` did better when effects were curved or the interaction was a step.
+- **A linear mixed model can do better if its form is right.** In our first study, a model with all products of two predictors ranked the real pair first as often or more often in most settings, but the interactions were mostly products too. `bits` did better when the interaction was a step (100 against 81 of 100 datasets), or when two other predictors had curved effects that the linear model left out (76 against 26).
+- **For curved interactions, it depends on the linear model.** In the 1,600 datasets with a U-shaped interaction, it was the highest pair in 79.9% with `bits`, in 2.6% with a linear model with products, and in 88.9% when the interaction could also be curved, through squared terms. For thresholds and effects that level off, `bits` was better than both models on average, and never worse in any setting.
+- **The highest pair is not always clearly ahead.** For these three nonlinear shapes, the real pair had the highest average score in 89.7% of 4,800 datasets, but ranked first in more than half of the draws in only 77.1%.
 - **Scores can change a little between runs.** With groups, repeating the same call can occasionally give slightly different scores, even with the fixed seed.
 - **Only predictors inside `bart()` are scored.** A predictor outside it enters as a straight line.
 - **Categorical predictors are scored as one variable.** Use `categories = "separate"` for one score per category.

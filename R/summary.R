@@ -33,6 +33,10 @@
 #' If a predictor with more than two categories is in a pair with the highest average or the most first places, a note
 #' under the table says so, except with `categories = "separate"`.
 #'
+#' **The highest pair is not always clearly ahead.** In 4,800 simulated datasets in which the effect of a treatment
+#' changed in a nonlinear way with one patient characteristic, the real pair had the highest average score in 89.7%. But
+#' it ranked first in more than half of the draws in only 77.1%.
+#'
 #' A pair with a score of 0 in a draw does not count as first or in the top there. The column `first`
 #' can therefore add up to less than 1. Pairs that tie for a place all get it, so the column can also add up to
 #' more than 1.

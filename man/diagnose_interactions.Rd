@@ -58,7 +58,9 @@ and \code{draws}). If the chains agree but the share for ranking first is still 
 different sets of trees. We simulated 200 datasets with 200 rows and 10 predictors, and fitted each twice with the
 default settings. In 72\% of them the ranking was stable: no share for ranking first changed by more than 0.10. Yet
 the highest pair had an R-hat above 1.01 in 95\% of them (in an older form, without ranks). A limit of 1.1 would have
-flagged 77\% of the unstable rankings, but also 41\% of the stable ones.
+flagged 77\% of the unstable rankings, but also 41\% of the stable ones. In a later study with 4,800 datasets with a
+nonlinear interaction, the R-hat that this function shows was above 1.01 for the real pair in 94\% of the fits with
+default settings, and above 1.10 in 17\%.
 
 \strong{Agreement is not evidence for an interaction.} Chains can agree on a pair that does not interact, for example
 when predictors are correlated or have many categories. See \code{\link[=summary.bits_fit]{summary.bits_fit()}}.

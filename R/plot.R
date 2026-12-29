@@ -48,6 +48,11 @@
 #' in settings with 400 patients and a weak interaction. The typical curve was too flat in every setting, and the
 #' intervals often missed the truth. U-shapes need more data to be found, and look much flatter than they are.
 #'
+#' The intervals were least reliable at the ends of a curve that keeps changing there. For patients 2 or more standard
+#' deviations from the mean of the characteristic, they contained the truth for 38% to 70% of the points with a straight
+#' line, and for 22% to 60% with a U-shape. Closer than 1 standard deviation, it was 90% to 94% and 53% to 74%. The ends
+#' were not worse for effects that had leveled off or passed a threshold.
+#'
 #' Points are blue where the second predictor is low, gray near its median and orange where it is high. If
 #' the interaction is a product, `x3 * x4`, the points form a cross: the orange ones rise from left to right
 #' and the blue ones fall. Some shape can appear even when nothing interacts, so look at the ranking and the

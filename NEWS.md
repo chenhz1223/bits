@@ -1,3 +1,11 @@
+# bits 0.4.1
+
+Only the README and the help pages have changed. The code, the scores and the defaults are the same as in version 0.4.0.
+
+* The README is more precise about when a linear mixed model does better than `bits`. For U-shaped interactions, a model with squared terms found the real pair more often. The old text could be read as if `bits` were always better with curved effects.
+* The README and the help page of `summary()` say how often the highest pair was not clearly ahead in the simulation study.
+* The help page of `diagnose_interactions()` gives R-hat values from the study, and the help page of `plot()` says where the intervals of the shape plot were least reliable.
+
 # bits 0.4.0
 
 * New function `compare_rankings()`. It shows whether two fits, such as the same model with two seeds, rank the pairs in the same way: the highest pair of each fit, the largest change in the share of first places, and how many of the top pairs are in both.
