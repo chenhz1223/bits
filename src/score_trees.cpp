@@ -160,22 +160,29 @@ void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, DrawValues& draw_v
   const size_t rows = X.nrow();
 
   // A shortcut for the most common path with an interaction: two predictors with one condition each. There are no other
-  // predictors to sum over, so the value is simple enough to compute for every row. The multiplications are in the same
-  // order as in pair_value(), so that the scores stay exactly the same
+  // predictors to sum over, so a row can only add one of four values. They are computed before the loop, in the same
+  // order as in pair_value(). Inside the loop, a compiler may join the multiplication with the addition, which rounds
+  // differently. Two trees that cancel exactly could then leave a tiny positive score, which would get a rank
   if (m == 2 && leaf.path.conditions.size() == 2) {
     const Condition& a = leaf.path.conditions[0];
     const Condition& b = leaf.path.conditions[1];
     const double* x = &X(0, a.column);
     const double* y = &X(0, b.column);
     const double share_a = path[0].share, share_b = path[1].share, half = 0.5 * leaf.value;
+    auto value_if = [&](double passes_a, double passes_b) {
+      return half * ((passes_a - share_a) * (passes_b - share_b));
+    };
+    // volatile: the compiler must round and store the four values, and cannot move their calculation into the loop
+    const volatile double stored[4] = {value_if(1, 1), value_if(1, 0), value_if(0, 1), value_if(0, 0)};
+    const double both = stored[0], only_a = stored[1], only_b = stored[2], neither = stored[3];
     double* values = draw_values.column(std::min(path[0].predictor, path[1].predictor) +
                                         draw_values.n_predictors * std::max(path[0].predictor, path[1].predictor));
     for (size_t row = 0; row < rows; row++) {
-      const double passes_a = ((x[row] > a.above) & (x[row] <= a.up_to)) ? 1.0 : 0.0;
-      const double passes_b = ((y[row] > b.above) & (y[row] <= b.up_to)) ? 1.0 : 0.0;
-      // on its own line, because some compilers would otherwise join it with the addition, which rounds differently
-      const double value = half * ((passes_a - share_a) * (passes_b - share_b));
-      values[row] += value;
+      const bool passes_a = (x[row] > a.above) & (x[row] <= a.up_to);
+      const bool passes_b = (y[row] > b.above) & (y[row] <= b.up_to);
+      // choosing twice between two values is faster than looking one up in a table
+      const double if_a = passes_b ? both : only_a, if_not_a = passes_b ? only_b : neither;
+      values[row] += passes_a ? if_a : if_not_a;
     }
     return;
   }

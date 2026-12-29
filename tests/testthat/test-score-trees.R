@@ -49,6 +49,21 @@ test_that("draws without any interaction score 0", {
   expect_equal(score_trees(trees, X), array(0, c(2, 2, 2)))
 })
 
+test_that("opposite trees cancel exactly and leave the pair unranked", {
+  X <- cbind(x1 = c(0, 0, 0, 1, 1), x2 = c(0, 1, 1, 0, 1))
+  tree <- data.frame(posterior_sample = 1L, tree = 1L, n = c(5, 3, 1, 2, 2),
+                     var = c(1, 2, -1, -1, -1), value = c(0.5, 0.5, 0.7, 0, 0))
+  opposite <- tree
+  opposite$tree <- 2L
+  opposite$value[3] <- -tree$value[3]
+  trees <- rbind(tree, opposite)
+  expect_gt(score_trees(tree, X)[1, 1, 2], 0)
+  score <- score_trees(trees, X)[1, 1, 2]
+  expect_true(score == 0)
+  expect_true(all(pair_values(trees, X, c(1L, 2L)) == 0))
+  expect_true(rank_pairs(matrix(score, nrow = 1L))[1, 1] == Inf)
+})
+
 test_that("broken trees stop with a message", {
   X <- cbind(x1 = c(-1, 1), x2 = c(-1, 1))
   whole <- data.frame(posterior_sample = 1, tree = 1, n = c(2, 1, 1), var = c(1, -1, -1), value = c(0, 1, 2))
