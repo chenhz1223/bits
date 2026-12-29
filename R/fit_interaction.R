@@ -27,7 +27,7 @@
 #' * `predictors`: for each scored predictor, its columns in `X` and, if it is categorical, its categories.
 #' * `scale`: for each chain, the number that turns a value from the trees into the units of the outcome.
 #' * `formula`: the model formula, as text.
-#' * `settings`: the settings used, from `power` to `categories`.
+#' * `settings`: the settings used, such as `power`, `seed`, `categories` and `pairs_with`.
 #' * `info`: what you need to understand a saved fit later. Fits saved with version 0.3 can still be used, but do not
 #'   have it. It is a list with:
 #'     * `versions`: the versions of R, `bits` and the packages that fitted the model.
@@ -65,7 +65,8 @@
 #' @export
 fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
                             chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42,
-                            categories = c("together", "separate"), keep_trees = TRUE) {
+                            categories = c("together", "separate"), keep_trees = TRUE,
+                            pairs_with = NULL) {
   categories <- match.arg(categories)
   if (!inherits(formula, "formula") || length(formula) != 3) {
     stop("`formula` must be a formula with an outcome, such as y ~ x1 + x2.", call. = FALSE)
@@ -80,24 +81,30 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
   check_whole_number(cores, "cores")
   check_whole_number(seed, "seed", smallest = 0)
   if (!isTRUE(keep_trees) && !isFALSE(keep_trees)) stop("`keep_trees` must be TRUE or FALSE.", call. = FALSE)
+  if (!is.null(pairs_with) && (!is.character(pairs_with) || length(pairs_with) == 0 || anyNA(pairs_with))) {
+    stop("`pairs_with` must be names of predictors, such as \"treatment\", or NULL for all pairs.", call. = FALSE)
+  }
+  pairs_with <- unique(pairs_with)
   warnings <- character()
   kept <- withCallingHandlers(
-    fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed, categories),
+    fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed, categories, pairs_with),
     warning = function(w) warnings <<- c(warnings, conditionMessage(w)))  # keep a copy. The user still sees them
   predictors <- if (categories == "together") kept$predictors else separate_predictors(kept$X, kept$predictors)
   if (length(predictors) < 2) stop("Interactions need at least 2 predictors inside bart().", call. = FALSE)
-  scores <- score_pairs(kept$trees, kept$X, kept$scale, predictors)
+  pairs <- choose_pairs(predictors, kept$predictors, pairs_with)
+  scores <- score_pairs(kept$trees, kept$X, kept$scale, predictors, pairs = pairs)
   info <- c(kept$info, list(warnings = warnings, chains = length(kept$scale),
                             draws = nrow(scores) / length(kept$scale), rows = nrow(kept$X),
                             method = "path-dependent SHAP", variables = kept$predictors,
-                            pairs = pair_table(names(predictors))))
+                            pairs = pairs))
   structure(list(scores = scores,
                  trees = if (keep_trees) kept$trees, X = if (keep_trees) kept$X,
                  predictors = predictors, scale = kept$scale,
                  # as text, because a formula also carries the variables around it, which would be saved with the fit
                  formula = paste(trimws(deparse(formula)), collapse = " "),
                  settings = list(power = power, base = base, n_trees = n_trees, chains = chains, warmup = warmup,
-                                 draws = draws, cores = cores, seed = seed, categories = categories),
+                                 draws = draws, cores = cores, seed = seed, categories = categories,
+                                 pairs_with = pairs_with),
                  info = info),
             class = "bits_fit")
 }

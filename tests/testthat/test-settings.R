@@ -29,16 +29,17 @@ test_that("the options reach both models", {
 
 test_that("calc.interaction() has the same options and defaults, and passes them on", {
   # it returns only the scores, so there are no trees to keep
-  expect_equal(c(formals(calc.interaction), keep_trees = TRUE), as.list(formals(fit_interaction)))
+  options <- as.list(formals(fit_interaction))
+  expect_equal(as.list(formals(calc.interaction)), options[names(options) != "keep_trees"])
   passed <- NULL
   local_mocked_bindings(fit_interaction = function(...) {
     passed <<- list(...)
     list(scores = "scores")
   })
   expect_equal(calc.interaction(plain, "data", 1, 0.5, 20, chains = 3, warmup = 70, draws = 50, cores = 2, seed = 7,
-                                categories = "separate"), "scores")
+                                categories = "separate", pairs_with = "x1"), "scores")
   expect_equal(passed, list(plain, "data", power = 1, base = 0.5, n_trees = 20, chains = 3, warmup = 70, draws = 50,
-                            cores = 2, seed = 7, categories = "separate"))
+                            cores = 2, seed = 7, categories = "separate", pairs_with = "x1"))
 })
 
 test_that("the result has the chains and draws that were asked for, also with one chain", {

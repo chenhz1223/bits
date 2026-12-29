@@ -11,8 +11,8 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // score_trees_cpp
-Rcpp::List score_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value, Rcpp::NumericVector n, Rcpp::NumericMatrix X, Rcpp::IntegerVector predictor, int n_draws, Rcpp::NumericVector scale);
-RcppExport SEXP _bits_score_trees_cpp(SEXP drawSEXP, SEXP varSEXP, SEXP valueSEXP, SEXP nSEXP, SEXP XSEXP, SEXP predictorSEXP, SEXP n_drawsSEXP, SEXP scaleSEXP) {
+Rcpp::List score_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value, Rcpp::NumericVector n, Rcpp::NumericMatrix X, Rcpp::IntegerVector predictor, int n_draws, Rcpp::NumericVector scale, Rcpp::LogicalVector wanted);
+RcppExport SEXP _bits_score_trees_cpp(SEXP drawSEXP, SEXP varSEXP, SEXP valueSEXP, SEXP nSEXP, SEXP XSEXP, SEXP predictorSEXP, SEXP n_drawsSEXP, SEXP scaleSEXP, SEXP wantedSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -24,7 +24,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type predictor(predictorSEXP);
     Rcpp::traits::input_parameter< int >::type n_draws(n_drawsSEXP);
     Rcpp::traits::input_parameter< Rcpp::NumericVector >::type scale(scaleSEXP);
-    rcpp_result_gen = Rcpp::wrap(score_trees_cpp(draw, var, value, n, X, predictor, n_draws, scale));
+    Rcpp::traits::input_parameter< Rcpp::LogicalVector >::type wanted(wantedSEXP);
+    rcpp_result_gen = Rcpp::wrap(score_trees_cpp(draw, var, value, n, X, predictor, n_draws, scale, wanted));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -64,7 +65,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_bits_score_trees_cpp", (DL_FUNC) &_bits_score_trees_cpp, 8},
+    {"_bits_score_trees_cpp", (DL_FUNC) &_bits_score_trees_cpp, 9},
     {"_bits_pair_values_cpp", (DL_FUNC) &_bits_pair_values_cpp, 9},
     {"_bits_describe_trees_cpp", (DL_FUNC) &_bits_describe_trees_cpp, 5},
     {NULL, NULL, 0}

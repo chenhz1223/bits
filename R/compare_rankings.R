@@ -82,12 +82,16 @@ compare_rankings <- function(fit1, fit2, top = 3) {
   }
 
   # The same pair can be another column in the second fit, and its two names can be the other way round
-  pairs <- pair_table(names)
-  pairs2 <- pair_table(names(fit2$predictors))
+  pairs <- scored_pairs(fit1)
+  pairs2 <- scored_pairs(fit2)
   numbers <- match(names, names(fit2$predictors))  # the number of each predictor in the second fit
   a <- numbers[pairs$first]
   b <- numbers[pairs$second]
   column <- match(paste(pmax(a, b), pmin(a, b)), paste(pairs2$first, pairs2$second))
+  if (nrow(pairs) != nrow(pairs2) || anyNA(column)) {
+    stop("Different pairs were scored in the two fits, so their rankings cannot be compared. Use the same ",
+         "`pairs_with` in both.", call. = FALSE)
+  }
   mean1 <- unname(mean_scores(fit1$scores))
   mean2 <- unname(mean_scores(fit2$scores))[column]
   first1 <- count_places(fit1$scores, NA)$first
@@ -107,7 +111,8 @@ compare_rankings <- function(fit1, fit2, top = 3) {
                                 leaders2 = result$pair[leaders(result$mean2)],
                                 largest = max(abs(result$change)), changed = result$pair[leaders(abs(result$change))],
                                 differences = fit_differences(fit1, fit2, cores = same_seed && !same_summaries),
-                                same_seed = same_seed, same_summaries = same_summaries,
+                                some_pairs = some_pairs_line(fit1), same_seed = same_seed,
+                                same_summaries = same_summaries,
                                 values_known = !is.null(fit1$X) && !is.null(fit2$X))
   class(result) <- c("bits_rankings", "data.frame")
   result
@@ -201,7 +206,7 @@ print.bits_rankings <- function(x, n = 5, ...) {
   more <- nrow(x) - nrow(shown)
   if (more > 0) cat("(", more, if (more == 1) " more pair)\n" else " more pairs)\n", sep = "")
 
-  cat("\n")
+  cat("\n", if (!is.null(about$some_pairs)) paste0(about$some_pairs, "\n"), sep = "")
   if (length(about$differences) > 0) {
     cat("The fits differ in ", paste(about$differences, collapse = ", "), ". This can change the ranking too.\n",
         sep = "")

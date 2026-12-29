@@ -36,7 +36,7 @@ restore_random_state <- function(state) {
 }
 
 # stop early, with a clear message, on input that would otherwise fail inside dbarts or stan4bart
-check_input <- function(formula, data, uses_stan4bart, categories) {
+check_input <- function(formula, data, uses_stan4bart, categories, pairs_with = NULL) {
   outcome <- gsub("`", "", paste(deparse(formula[[2]]), collapse = " "))
   if (!outcome %in% names(data)) {
     stop("The outcome must be a column of `data`. Not found: ", outcome,
@@ -59,6 +59,11 @@ check_input <- function(formula, data, uses_stan4bart, categories) {
   if (length(unknown) > 0) {
     stop("Each scored predictor must be a column of `data`. Not found: ", paste(unknown, collapse = ", "),
          ". Add transformed predictors and products to `data` as new columns first.", call. = FALSE)
+  }
+  unknown <- setdiff(pairs_with, scored)
+  if (length(unknown) > 0) {
+    stop("`pairs_with` must name scored predictors. Not found: ", paste(unknown, collapse = ", "),
+         ". Use the names in the formula, not the name of a category.", call. = FALSE)
   }
   # terms() has already replaced a `.` by the other columns, and removed what comes after a minus
   all_terms <- terms(formula, data = data)
@@ -104,6 +109,13 @@ check_input <- function(formula, data, uses_stan4bart, categories) {
   if (length(copies) > 0) {
     stop("These predictors have exactly the same values as the outcome: ", paste(copies, collapse = ", "),
          ". Remove them from the formula.", call. = FALSE)
+  }
+
+  # BART leaves out a predictor with only one value, so it has no pairs
+  constant <- Filter(function(name) length(unique(data[[name]][used_rows])) < 2, pairs_with)
+  if (length(constant) > 0) {
+    stop("`pairs_with` names predictors with only one value in the rows that the model uses: ",
+         paste(constant, collapse = ", "), ".", call. = FALSE)
   }
 
   # these are the names that the scores will have
@@ -200,6 +212,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   depend on it.
 #' @param categories How to score a categorical predictor: `"together"` as one variable, or `"separate"` with
 #'   one score for each category.
+#' @param pairs_with Names of scored predictors, such as `"treatment"`. Only the pairs that contain at least one of them
+#'   are scored. By default, all pairs are scored. See "Scoring only some pairs" below.
 #'
 #' @details
 #' **Model.** If the formula has a term outside `bart()`, the model is fitted with
@@ -234,6 +248,13 @@ outcome_scale <- function(bart_model, n_chains) {
 #' The score is the absolute value of that sum, averaged over the observations. Effects that cancel
 #' between trees therefore do not count. A draw whose trees cannot hold an interaction scores 0.
 #'
+#' **Scoring only some pairs.** If you want to know what changes the effect of a treatment, use
+#' `pairs_with = "treatment"`. With many predictors, this needs much less memory: with 500 predictors, there are 124,750
+#' pairs, but only 499 with the treatment. The model is the same, so each of these pairs gets the same score as it would
+#' get with all pairs. But all rankings are then among the scored pairs only. A pair that ranks first may not be the
+#' strongest pair in the model, and its share of first places is at least as high as among all pairs. Some pair with the
+#' treatment ranks first even if nothing changes the effect of the treatment.
+#'
 #' **Reading the scores.**
 #' * A score is never negative, and noise makes it larger than 0 even when a pair does not
 #'   interact. Compare pairs with each other instead of testing whether a score is above 0.
@@ -247,7 +268,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #' * Only predictors inside `bart()` are scored. A predictor outside it enters as a straight line.
 #' * BART splits on one category of a categorical predictor at a time. By default, SHAP still treats all of its
 #'   categories as one variable, so there is one score per pair, such as `site : x1`. Before version 0.3, and
-#'   with `categories = "separate"`, each category has its own score, such as `site.B : x1`.
+#'   with `categories = "separate"`, each category has its own score, such as `site.B : x1`. If a column of `data` is
+#'   called `site.B` too, the category is called `site[B]`.
 #' * Pairs with a categorical predictor that has more than two categories tend to rank too high, even without
 #'   an interaction. See [summary.bits_fit()].
 #' * A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.
@@ -289,10 +311,10 @@ outcome_scale <- function(bart_model, n_chains) {
 calc.interaction <- function(formula, data, power = 2,
                              base = 0.95, n_trees = 50,
                              chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42,
-                             categories = c("together", "separate")){
+                             categories = c("together", "separate"), pairs_with = NULL){
   fit_interaction(formula, data, power = power, base = base, n_trees = n_trees,
                   chains = chains, warmup = warmup, draws = draws, cores = cores, seed = seed,
-                  categories = categories)$scores
+                  categories = categories, pairs_with = pairs_with)$scores
 }
 
 # Column names such as `x 2` stop stan4bart, so give them simple names for the fit. `original` has the user's names,
@@ -320,7 +342,8 @@ restore_names <- function(columns, original) {
 }
 
 # Fits the BART model that fit_interaction() scores, and returns what keep_model() keeps of it
-fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed, categories) {
+fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed, categories,
+                     pairs_with) {
   # the fixed seed below also resets the user's random numbers, so put them back at the end, even after an error
   state <- random_state()
   on.exit(restore_random_state(state))
@@ -337,7 +360,7 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
   in_bart <- grepl("^bart\\(", term_labels)
   has_groups <- any(grepl("|", term_labels, fixed = TRUE))
   uses_bart2 <- !has_groups && (all(in_bart) || !any(in_bart))
-  check_input(user_formula, user_data, uses_stan4bart = !uses_bart2, categories)
+  check_input(user_formula, user_data, uses_stan4bart = !uses_bart2, categories, pairs_with)
   if (uses_bart2){
     predictors <- names(separate_data(formula,data)[[2]])
     bart_formula <- reformulate(paste0("`", predictors, "`"), response = formula[[2]])
@@ -439,11 +462,15 @@ keep_model <- function(bart_model) {
        scale = outcome_scale(bart_model, n_chains))
 }
 
-# Scores every pair in every draw: a data frame with one row per draw and one column per pair.
+# Scores the pairs in every draw: a data frame with one row per draw and one column per pair. `pairs` has the pairs to
+# score, as rows of pair_table() in the same order. By default, these are all pairs.
 # `scale` puts the scores in the outcome's units, with one factor per chain. `predictors` comes from find_predictors()
-score_pairs <- function(trees, X, scale, predictors, separator = " : ") {
-  scores <- score_trees(trees, X, predictor_numbers(predictors), scale)
-  names(scores) <- pair_table(names(predictors), separator)$pair
+score_pairs <- function(trees, X, scale, predictors, separator = " : ",
+                        pairs = pair_table(names(predictors), separator)) {
+  n <- length(predictors)
+  wanted <- if (nrow(pairs) < choose(n, 2)) seq_len(choose(n, 2)) %in% pair_number(pairs, n) else logical()
+  scores <- score_trees(trees, X, predictor_numbers(predictors), scale, wanted)
+  names(scores) <- pairs$pair
   as.data.frame(scores, optional = TRUE)
 }
 
@@ -454,4 +481,20 @@ pair_table <- function(names, separator = " : ") {
   first <- unname(place[, "row"])
   second <- unname(place[, "col"])
   data.frame(pair = paste0(names[first], separator, names[second]), first = first, second = second)
+}
+
+# The row of each pair in pair_table() for `n` predictors
+pair_number <- function(pairs, n) (pairs$second - 1) * n - pairs$second * (pairs$second + 1) / 2 + pairs$first
+
+# The pairs that contain at least one of the variables in `pairs_with`, or all pairs if it is NULL. `variables` comes
+# from find_predictors()
+choose_pairs <- function(predictors, variables, pairs_with) {
+  pairs <- pair_table(names(predictors))
+  if (is.null(pairs_with)) return(pairs)
+  # with categories = "separate", a variable can have several predictors
+  columns <- unlist(lapply(variables[pairs_with], `[[`, "columns"))
+  chosen <- which(vapply(predictors, function(part) any(part$columns %in% columns), NA))
+  pairs <- pairs[pairs$first %in% chosen | pairs$second %in% chosen, ]
+  rownames(pairs) <- NULL
+  pairs
 }

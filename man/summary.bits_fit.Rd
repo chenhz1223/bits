@@ -70,6 +70,9 @@ The rows are in the order of the average score. If the two pairs differ, a note 
 Notes also say when several pairs share the highest average or the most first places, in how many draws no pair
 scored above 0, and in how many several pairs tied for first.
 
+If only some pairs were scored, with \code{pairs_with} in \code{\link[=fit_interaction]{fit_interaction()}}, the ranking is among these pairs. A pair
+then never has lower shares \code{first} and \code{top3} than among all pairs, and a note says which pairs were scored.
+
 \code{first_se} estimates the Monte Carlo uncertainty of the share \code{first}: how exact it is with a limited number of
 draws. A large value warns of an unstable ranking. It is the standard error of the share: the standard deviation
 of the share between the chains, divided by the square root of the number of chains. It estimates how much

@@ -81,6 +81,7 @@ diagnose_interactions <- function(fit, top = 5) {
     diagnose_draws(matrix(fit$scores[[k]], ncol = chains), first[, k])
   })
   result <- data.frame(pair = names(fit$scores)[shown], do.call(rbind, rows))
+  attr(result, "some_pairs") <- some_pairs_line(fit)
   class(result) <- c("bits_diagnostics", "data.frame")
   result
 }
@@ -138,7 +139,8 @@ print.bits_diagnostics <- function(x, ...) {
                "There is only one chain, so it cannot be compared with others. Fit with more `chains`."
              },
              if (any(!is.na(problems))) paste0("`", x$pair, "`: ", problems, ".")[!is.na(problems)])
-  cat("", notes, "These numbers show whether a new fit would give similar scores, not whether a pair really interacts.",
+  cat("", attr(x, "some_pairs"), notes,
+      "These numbers show whether a new fit would give similar scores, not whether a pair really interacts.",
       "See ?diagnose_interactions for how to read them.", sep = "\n")
   invisible(x)
 }

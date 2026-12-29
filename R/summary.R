@@ -47,6 +47,9 @@
 #' Notes also say when several pairs share the highest average or the most first places, in how many draws no pair
 #' scored above 0, and in how many several pairs tied for first.
 #'
+#' If only some pairs were scored, with `pairs_with` in [fit_interaction()], the ranking is among these pairs. A pair
+#' then never has lower shares `first` and `top3` than among all pairs, and a note says which pairs were scored.
+#'
 #' `first_se` estimates the Monte Carlo uncertainty of the share `first`: how exact it is with a limited number of
 #' draws. A large value warns of an unstable ranking. It is the standard error of the share: the standard deviation
 #' of the share between the chains, divided by the square root of the number of chains. It estimates how much
@@ -123,9 +126,10 @@ summary.bits_fit <- function(object, level = 0.95, top = 3, ...) {
   # about the whole fit, for the notes under the printed table
   highest_mean <- result$pair[leaders(result$mean)]
   highest_first <- result$pair[leaders(result$first)]
-  many <- many_categories(object$predictors, union(highest_mean, highest_first), names(scores))
+  many <- many_categories(object, union(highest_mean, highest_first))
   attr(result, "ranking") <- list(no_first = places$no_first, tied_first = places$tied_first,
                                   highest_mean = highest_mean, highest_first = highest_first, many_categories = many,
+                                  some_pairs = some_pairs_line(object),
                                   chains_known = !is.na(chains))
   class(result) <- c("bits_summary", "data.frame")
   result
@@ -135,12 +139,11 @@ summary.bits_fit <- function(object, level = 0.95, top = 3, ...) {
 # decides. Rounding differs between computers in the last digits, so nearly equal values count as equal
 leaders <- function(values) which(values > 0 & values >= max(values) * (1 - 1e-12))
 
-# For each of the given pairs, the predictors with more than two categories and their numbers of categories. `all_pairs`
-# has the names of all pairs, in the order of the scores
-many_categories <- function(predictors, pairs, all_pairs) {
-  numbers <- pair_table(names(predictors))
-  counts <- lengths(lapply(predictors, `[[`, "categories"))
-  found <- lapply(match(pairs, all_pairs), function(k) {
+# For each of the given pairs, the predictors with more than two categories and their numbers of categories
+many_categories <- function(fit, pairs) {
+  numbers <- scored_pairs(fit)
+  counts <- lengths(lapply(fit$predictors, `[[`, "categories"))
+  found <- lapply(match(pairs, names(fit$scores)), function(k) {
     in_pair <- counts[c(numbers$first[k], numbers$second[k])]
     in_pair[in_pair > 2]
   })
@@ -207,13 +210,15 @@ ranking_notes <- function(ranking) {
   about <- attr(ranking, "ranking")
   if (is.null(about)) return(character())  # some columns were taken out of the table
   if (about$no_first == 1) {
-    return("No positive pair scores: no pair scored above 0 in any draw, so there is no ranking.")
+    return(c(about$some_pairs,
+             "No positive pair scores: no pair scored above 0 in any draw, so there is no ranking."))
   }
   percent <- function(share) paste0(signif(100 * share, 2), "%")
   listed <- function(pairs) paste0("`", pairs, "`", collapse = " and ")
   one_mean <- length(about$highest_mean) == 1
   one_first <- length(about$highest_first) == 1
-  c(if (about$no_first > 0) paste0("No pair scored above 0 in ", percent(about$no_first), " of the draws."),
+  c(about$some_pairs,
+    if (about$no_first > 0) paste0("No pair scored above 0 in ", percent(about$no_first), " of the draws."),
     if (about$tied_first > 0) paste0("Several pairs tied for first in ", percent(about$tied_first),
                                      " of the draws. Each of them counts as first."),
     if (!any(about$highest_mean %in% about$highest_first)) {

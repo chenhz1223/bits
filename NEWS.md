@@ -1,6 +1,7 @@
 # bits (development version)
 
 * Fits with many predictors need much less memory and time. The scores, rankings and shares have not changed. With 100 predictors, 1,000 rows and 4,000 draws, scoring needed 207 MB of extra memory instead of 737 MB in our test, and `summary()` 272 MB instead of 1,785 MB. `compare_rankings()` finds the places of the average scores much faster.
+* `fit_interaction()` and `calc.interaction()` have a new option `pairs_with`, such as `pairs_with = "treatment"`. Only the pairs with that predictor are then scored, which needs much less memory with many predictors. The model and the scores of these pairs stay the same, but rankings are then among these pairs only. The tables and plots say so.
 * With `categories = "separate"`, a category can again have the same name as a column. If `data` has a column `site.A` next to category `A` of `site`, the category is now called `site[A]`. Version 0.4.2 stopped with an error.
 * `compare_rankings()` stops if a predictor has the same name in both fits but stands for something else, such as a category in one and a column of the data in the other.
 

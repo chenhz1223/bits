@@ -44,7 +44,8 @@ far from the other pairs stands out. An interval above 0 is not a test: noise al
 above 0.
 
 The colors of the heatmap run from 0 to the highest score in this fit. A dark cell is therefore strong
-only compared with the other pairs, so check the numbers in the legend.
+only compared with the other pairs, so check the numbers in the legend. If only some pairs were scored, with
+\code{pairs_with} in \code{\link[=fit_interaction]{fit_interaction()}}, the strength plot and the heatmap show only these.
 
 The shape plot has one point per row of the data. Its height is the interaction value: how much the two
 predictors together move the prediction for that row up or down, beyond what each does alone. The point

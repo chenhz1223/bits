@@ -16,7 +16,8 @@ fit_interaction(
   cores = 4,
   seed = 42,
   categories = c("together", "separate"),
-  keep_trees = TRUE
+  keep_trees = TRUE,
+  pairs_with = NULL
 )
 }
 \arguments{
@@ -49,6 +50,9 @@ one score for each category.}
 
 \item{keep_trees}{Keep the trees and the predictor table in the result? With \code{FALSE}, the fit needs much less space,
 but \code{\link[=tree_summary]{tree_summary()}} and the shape plot do not work with it. The scores are the same.}
+
+\item{pairs_with}{Names of scored predictors, such as \code{"treatment"}. Only the pairs that contain at least one of them
+are scored. By default, all pairs are scored. See "Scoring only some pairs" below.}
 }
 \value{
 An object of class \code{bits_fit}, a list with:
@@ -60,7 +64,7 @@ An object of class \code{bits_fit}, a list with:
 \item \code{predictors}: for each scored predictor, its columns in \code{X} and, if it is categorical, its categories.
 \item \code{scale}: for each chain, the number that turns a value from the trees into the units of the outcome.
 \item \code{formula}: the model formula, as text.
-\item \code{settings}: the settings used, from \code{power} to \code{categories}.
+\item \code{settings}: the settings used, such as \code{power}, \code{seed}, \code{categories} and \code{pairs_with}.
 \item \code{info}: what you need to understand a saved fit later. Fits saved with version 0.3 can still be used, but do not
 have it. It is a list with:
 \itemize{

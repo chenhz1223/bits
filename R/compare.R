@@ -80,8 +80,12 @@ compare_pairs <- function(fit, pair1, pair2, margin = 0, level = 0.95) {
 # The column of `scores` that belongs to a pair, given as two names in any order
 score_column <- function(fit, pair, argument) {
   numbers <- pair_numbers(fit, pair, argument)
-  table <- pair_table(names(fit$predictors))
-  which(table$first == max(numbers) & table$second == min(numbers))
+  table <- scored_pairs(fit)
+  column <- which(table$first == max(numbers) & table$second == min(numbers))
+  if (length(column) == 0) {
+    stop("The pair in `", argument, "` was not scored. ", some_pairs_line(fit), call. = FALSE)
+  }
+  column
 }
 
 # The numbers of the two predictors that a user named, in the user's order

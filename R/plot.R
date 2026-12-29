@@ -20,7 +20,8 @@
 #' above 0.
 #'
 #' The colors of the heatmap run from 0 to the highest score in this fit. A dark cell is therefore strong
-#' only compared with the other pairs, so check the numbers in the legend.
+#' only compared with the other pairs, so check the numbers in the legend. If only some pairs were scored, with
+#' `pairs_with` in [fit_interaction()], the strength plot and the heatmap show only these.
 #'
 #' The shape plot has one point per row of the data. Its height is the interaction value: how much the two
 #' predictors together move the prediction for that row up or down, beyond what each does alone. The point
@@ -86,27 +87,33 @@ plot.bits_fit <- function(x, type = c("strength", "heatmap", "shape"), pairs = 1
   check_level(level)
   if (type == "shape") check_trees(x, "The shape plot")
   switch(type,
-         strength = plot_strength(summary(x, level = level), pairs, level),
-         heatmap = plot_heatmap(mean_scores(x$scores), names(x$predictors)),
+         strength = plot_strength(summary(x, level = level), pairs, level, some_pairs_title(x)),
+         heatmap = plot_heatmap(mean_scores(x$scores), names(x$predictors), scored_pairs(x), some_pairs_title(x)),
          shape = plot_shape(x, if (is.null(pair)) highest_pair(x) else pair, level))
 }
 
+# a line above the plot if only some pairs were scored, or NULL
+some_pairs_title <- function(fit) {
+  pairs_with <- fit$settings$pairs_with
+  if (!is.null(pairs_with)) paste0("Only pairs with ", paste(pairs_with, collapse = " or "))
+}
+
 # the highest pairs, strongest at the top: a point for the average score and a line for the interval
-plot_strength <- function(ranking, pairs, level) {
+plot_strength <- function(ranking, pairs, level, title = NULL) {
   shown <- utils::head(ranking, pairs)
   shown$pair <- factor(shown$pair, levels = rev(shown$pair))
   ggplot2::ggplot(shown, ggplot2::aes(x = .data$mean, y = .data$pair)) +
     ggplot2::geom_linerange(ggplot2::aes(xmin = .data$lower, xmax = .data$upper), colour = "#2370cd", linewidth = 0.8) +
     ggplot2::geom_point(colour = "#2370cd", size = 2.8) +
     ggplot2::scale_x_continuous(limits = c(0, NA), expand = ggplot2::expansion(mult = c(0.01, 0.05))) +
-    ggplot2::labs(x = paste0("Interaction score (average and ", 100 * level, "% posterior score interval)"), y = NULL) +
+    ggplot2::labs(x = paste0("Interaction score (average and ", 100 * level, "% posterior score interval)"), y = NULL,
+                  subtitle = title) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank())
 }
 
-# the average score of every pair, with the predictors in the order of the model
-plot_heatmap <- function(means, predictors) {
-  pairs <- pair_table(predictors)
+# the average score of every scored pair, with the predictors in the order of the model
+plot_heatmap <- function(means, predictors, pairs = pair_table(predictors), title = NULL) {
   cells <- data.frame(row = predictors[pairs$first], column = predictors[pairs$second], mean = unname(means))
   cells$row <- factor(cells$row, levels = rev(predictors[-1]))
   cells$column <- factor(cells$column, levels = predictors[-length(predictors)])
@@ -114,7 +121,7 @@ plot_heatmap <- function(means, predictors) {
     ggplot2::geom_tile(colour = "white", linewidth = 1) +
     ggplot2::scale_fill_gradient(low = "#cce3fd", high = "#0e3d7e", limits = c(0, NA), name = "Average\nscore") +
     ggplot2::coord_equal() +
-    ggplot2::labs(x = NULL, y = NULL) +
+    ggplot2::labs(x = NULL, y = NULL, subtitle = title) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(panel.grid = ggplot2::element_blank(),
                    axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
@@ -125,7 +132,7 @@ highest_pair <- function(fit) {
   if (all(fit$scores == 0)) {
     stop("No positive pair scores, so there is no highest pair to draw. Name two predictors in `pair`.", call. = FALSE)
   }
-  highest <- pair_table(names(fit$predictors))[leaders(mean_scores(fit$scores)), ]
+  highest <- scored_pairs(fit)[leaders(mean_scores(fit$scores)), ]
   if (nrow(highest) > 1) {
     stop("Several pairs share the highest average score: ", paste0("`", highest$pair, "`", collapse = ", "),
          ". Name two predictors in `pair`.", call. = FALSE)

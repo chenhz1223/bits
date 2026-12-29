@@ -2,15 +2,17 @@
 #' @importFrom Rcpp evalCpp
 NULL
 
-# The score of every pair in every draw: a list with one vector of draws per pair, in the order of pair_table().
+# The score of every pair in every draw: a list with one vector of draws per pair, in the order of pair_table(). With
+# `wanted`, which is TRUE or FALSE for each pair, only the wanted pairs are scored and in the list.
 # The scores are on BART's own scale, multiplied by `scale`, which has one factor per chain.
 # `trees` has a row per node, with the columns posterior_sample (1, 2, ...), tree, n, var and value.
 # Within a tree, the nodes must be in the order dbarts returns them. `X` is the table the trees were fitted on.
 # `predictor` gives the predictor number of each column of `X`. By default, each column is a predictor of its own
-score_trees <- function(trees, X, predictor = seq_len(ncol(X)), scale = 1) {
+score_trees <- function(trees, X, predictor = seq_len(ncol(X)), scale = 1, wanted = logical()) {
   input <- cpp_input(trees, X, predictor)
   # each draw uses the factor of its chain
-  do.call(score_trees_cpp, c(input, list(scale = rep(scale, each = input$n_draws / length(scale)))))
+  do.call(score_trees_cpp, c(input, list(scale = rep(scale, each = input$n_draws / length(scale)),
+                                        wanted = wanted)))
 }
 
 # The signed value of one pair for every row and draw, on BART's own scale: rows x draws. The average of the absolute

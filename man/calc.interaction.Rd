@@ -15,7 +15,8 @@ calc.interaction(
   draws = 1000,
   cores = 4,
   seed = 42,
-  categories = c("together", "separate")
+  categories = c("together", "separate"),
+  pairs_with = NULL
 )
 }
 \arguments{
@@ -45,6 +46,9 @@ depend on it.}
 
 \item{categories}{How to score a categorical predictor: \code{"together"} as one variable, or \code{"separate"} with
 one score for each category.}
+
+\item{pairs_with}{Names of scored predictors, such as \code{"treatment"}. Only the pairs that contain at least one of them
+are scored. By default, all pairs are scored. See "Scoring only some pairs" below.}
 }
 \value{
 A data frame with one row per posterior draw (4000 by default) and one column per pair,
@@ -90,6 +94,13 @@ own. \code{bits} does not use them. The results above come from models with this
 The score is the absolute value of that sum, averaged over the observations. Effects that cancel
 between trees therefore do not count. A draw whose trees cannot hold an interaction scores 0.
 
+\strong{Scoring only some pairs.} If you want to know what changes the effect of a treatment, use
+\code{pairs_with = "treatment"}. With many predictors, this needs much less memory: with 500 predictors, there are 124,750
+pairs, but only 499 with the treatment. The model is the same, so each of these pairs gets the same score as it would
+get with all pairs. But all rankings are then among the scored pairs only. A pair that ranks first may not be the
+strongest pair in the model, and its share of first places is at least as high as among all pairs. Some pair with the
+treatment ranks first even if nothing changes the effect of the treatment.
+
 \strong{Reading the scores.}
 \itemize{
 \item A score is never negative, and noise makes it larger than 0 even when a pair does not
@@ -106,7 +117,8 @@ first but showed the interaction as too small. See \code{\link[=plot.bits_fit]{p
 \item Only predictors inside \code{bart()} are scored. A predictor outside it enters as a straight line.
 \item BART splits on one category of a categorical predictor at a time. By default, SHAP still treats all of its
 categories as one variable, so there is one score per pair, such as \code{site : x1}. Before version 0.3, and
-with \code{categories = "separate"}, each category has its own score, such as \code{site.B : x1}.
+with \code{categories = "separate"}, each category has its own score, such as \code{site.B : x1}. If a column of \code{data} is
+called \code{site.B} too, the category is called \code{site[B]}.
 \item Pairs with a categorical predictor that has more than two categories tend to rank too high, even without
 an interaction. See \code{\link[=summary.bits_fit]{summary.bits_fit()}}.
 \item A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.

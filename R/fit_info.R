@@ -43,6 +43,19 @@ fit_info <- function(fit) {
        pairs = pair_table(names(fit$predictors)))
 }
 
+# The columns of `scores`: the name of each pair, and the numbers of its two predictors
+scored_pairs <- function(fit) {
+  if (is.null(fit$settings$pairs_with)) pair_table(names(fit$predictors)) else fit$info$pairs
+}
+
+# If only some pairs were scored, a line that says so. Otherwise NULL
+some_pairs_line <- function(fit) {
+  pairs_with <- fit$settings$pairs_with
+  if (is.null(pairs_with)) return(NULL)
+  paste0("Only pairs with ", paste0("`", pairs_with, "`", collapse = " or "), " were scored: ", ncol(fit$scores),
+         " of ", choose(length(fit$predictors), 2), ". Rankings are among these pairs only.")
+}
+
 # what the reader of a printed fit should know about the scores, one line each
 info_lines <- function(info) {
   if (is.na(info$units)) {
