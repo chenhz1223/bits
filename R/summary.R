@@ -71,6 +71,8 @@
 #' real pair in the same 45 datasets. The order "longer first, then more" is our judgment. We did not test it as a
 #' procedure.
 #'
+#' **To check a ranking directly**, fit the model again with another `seed` and use [compare_rankings()].
+#'
 #' **Repeatable shares do not fix the leader.** With 40 chains, the leader still changed in 9 of the 98 datasets with
 #' repeatable shares. With the default settings, it changed in 19 of 76.
 #'

@@ -1,0 +1,183 @@
+#' Compare the rankings of two fits
+#'
+#' Shows whether two fits rank the pairs in the same way. Use it to see if a ranking repeats: fit the same model to the
+#' same data again with another `seed`, and compare the two fits.
+#'
+#' @param fit1,fit2 Two fits from [fit_interaction()] with the same scored predictors.
+#' @param top How many places count as the top.
+#' @param x A comparison from `compare_rankings()`.
+#' @param n How many pairs to print.
+#' @param ... Not used.
+#'
+#' @details
+#' **Look at the shares and not only at the leader.** The leader is the pair with the highest average score. Two fits
+#' can have the same leader while another pair ranks first much more often in one of them. Shares can also be close
+#' while the leader changes. We fitted 100 simulated datasets with 200 rows and 10 predictors twice with the default
+#' settings. In 76 of them, no share for ranking first changed by more than 0.10, but in 19 of these 76 the leader
+#' changed.
+#'
+#' **There is no pass or fail.** The 0.10 is the limit we chose for that simulation. How large a change matters
+#' depends on your question. If the rankings differ too much, see [diagnose_interactions()] and "How long to run the
+#' sampler" in [summary.bits_fit()].
+#'
+#' **A repeatable ranking is not evidence for an interaction.** Two fits can agree on a pair that does not interact,
+#' for example when predictors are correlated or have many categories.
+#'
+#' **Two fits that are not alike can be compared too**, for example with different numbers of draws. A note then
+#' says what differs between them: the formula, the type of outcome, the tree settings, the number of rows, the values
+#' of the scored predictors, or the sampling. A change in the ranking can then come from that difference. If the scored
+#' predictors differ, the function stops, because the pairs would then compete with different other pairs.
+#'
+#' **Not every difference in the data is noticed.** A fit does not keep the values of the outcome, of the groups, or of
+#' predictors outside `bart()`. If only those differ, there is no note, unless both fits have the same seed.
+#'
+#' @return A data frame with one row per pair. The order of the rows follows the average of `mean1` and `mean2`. Its
+#' columns are:
+#' * `pair`: the two predictors, named as in `fit1`.
+#' * `rank1`, `rank2`: the place of the pair by its average score in each fit. Pairs with the same average share the
+#'   better place. A pair that scores 0 in every draw has no place, so it is `NA`.
+#' * `mean1`, `mean2`: the average score in each fit.
+#' * `first1`, `first2`: the share of draws in which the pair ranks first in each fit, as in [summary.bits_fit()].
+#' * `change`: `first2` minus `first1`.
+#'
+#' It prints with the highest pair of each fit, the largest change of a share, and the number of pairs that are in the
+#' top of both fits. If several pairs tie for the last place in the top, all of them count.
+#'
+#' @seealso [diagnose_interactions()] to compare the chains within one fit, and [compare_pairs()] to compare two pairs.
+#'
+#' @examplesIf interactive()
+#' # x3 and x4 interact
+#' set.seed(1)
+#' d <- data.frame(x1 = rnorm(200), x2 = rnorm(200), x3 = rnorm(200), x4 = rnorm(200))
+#' d$y <- d$x1 + d$x2 + d$x3 * d$x4 + rnorm(200, 0, 0.3)
+#'
+#' fit1 <- fit_interaction(y ~ x1 + x2 + x3 + x4, d, seed = 1)
+#' fit2 <- fit_interaction(y ~ x1 + x2 + x3 + x4, d, seed = 2)
+#' compare_rankings(fit1, fit2)
+#' @export
+compare_rankings <- function(fit1, fit2, top = 3) {
+  if (!inherits(fit1, "bits_fit")) stop("`fit1` must be a fit from fit_interaction().", call. = FALSE)
+  if (!inherits(fit2, "bits_fit")) stop("`fit2` must be a fit from fit_interaction().", call. = FALSE)
+  check_whole_number(top, "top")
+  names <- names(fit1$predictors)
+  only <- c(setdiff(names, names(fit2$predictors)), setdiff(names(fit2$predictors), names))
+  if (length(only) > 0) {
+    settings <- c(fit1$settings$categories, fit2$settings$categories)
+    stop("The two fits must have the same scored predictors. Only one of them has: ", paste(only, collapse = ", "), ".",
+         if (length(unique(settings)) > 1) " The fits also have different settings for `categories`.", call. = FALSE)
+  }
+
+  # The same pair can be another column in the second fit, and its two names can be the other way round
+  pairs <- pair_table(names)
+  pairs2 <- pair_table(names(fit2$predictors))
+  numbers <- match(names, names(fit2$predictors))  # the number of each predictor in the second fit
+  a <- numbers[pairs$first]
+  b <- numbers[pairs$second]
+  column <- match(paste(pmax(a, b), pmin(a, b)), paste(pairs2$first, pairs2$second))
+  mean1 <- unname(colMeans(fit1$scores))
+  mean2 <- unname(colMeans(fit2$scores))[column]
+  first1 <- unname(colMeans(rank_pairs(fit1$scores) == 1))
+  first2 <- unname(colMeans(rank_pairs(fit2$scores) == 1))[column]
+  result <- data.frame(pair = pairs$pair, rank1 = mean_place(mean1), rank2 = mean_place(mean2), mean1 = mean1,
+                       mean2 = mean2, first1 = first1, first2 = first2, change = first2 - first1)
+  result <- result[order(-(mean1 + mean2)), ]
+  rownames(result) <- NULL
+  in_top1 <- result$rank1 %in% seq_len(top)
+  in_top2 <- result$rank2 %in% seq_len(top)
+  attr(result, "about") <- list(pairs = nrow(result), top = top, in_top = c(sum(in_top1), sum(in_top2)),
+                                in_both = sum(in_top1 & in_top2),
+                                leaders1 = result$pair[leaders(result$mean1)],
+                                leaders2 = result$pair[leaders(result$mean2)],
+                                largest = max(abs(result$change)), changed = result$pair[leaders(abs(result$change))],
+                                differences = fit_differences(fit1, fit2),
+                                same_seed = identical(fit1$settings$seed + 0, fit2$settings$seed + 0),
+                                same_scores = isTRUE(all.equal(mean1, mean2)))
+  class(result) <- c("bits_rankings", "data.frame")
+  result
+}
+
+# The place of each average score, 1 for the highest. Nearly equal averages share the better place, as in leaders()
+mean_place <- function(means) {
+  place <- vapply(means, function(value) 1L + sum(means * (1 - 1e-12) > value), 0L)
+  place[means == 0] <- NA
+  place
+}
+
+# What differs between two fits with the same scored predictors, apart from the seed. Empty if nothing does. A fit from
+# version 0.3 does not know its type of outcome
+fit_differences <- function(fit1, fit2) {
+  both <- function(name, value1, value2) {
+    if (is.null(value1) || is.null(value2) || is.na(value1) || is.na(value2) || value1 == value2) return(NULL)
+    paste0(name, " (", format(value1), " and ", format(value2), ")")
+  }
+  setting <- function(name) both(paste0("`", name, "`"), fit1$settings[[name]], fit2$settings[[name]])
+  rows <- both("the number of rows", nrow(fit1$X), nrow(fit2$X))
+  c(if (!identical(fit1$formula, fit2$formula)) "the formula",
+    both("the type of outcome", fit_info(fit1)$outcome_type, fit_info(fit2)$outcome_type),
+    unlist(lapply(c("power", "base", "n_trees"), setting)),
+    rows,
+    if (is.null(rows) && !same_predictors(fit1, fit2)) "the values of the predictors",
+    unlist(lapply(c("chains", "warmup", "draws"), setting)))
+}
+
+# Do two fits have the same predictor values in the same rows? The columns can be in another order
+same_predictors <- function(fit1, fit2) {
+  all(vapply(names(fit1$predictors), function(name) {
+    part1 <- fit1$predictors[[name]]
+    part2 <- fit2$predictors[[name]]
+    identical(part1$categories, part2$categories) &&
+      identical(unname(fit1$X[, part1$columns]), unname(fit2$X[, part2$columns]))
+  }, NA))
+}
+
+#' @rdname compare_rankings
+#' @export
+print.bits_rankings <- function(x, n = 5, ...) {
+  about <- attr(x, "about")
+  columns <- c("pair", "rank1", "rank2", "mean1", "mean2", "first1", "first2", "change")
+  if (is.null(about) || !identical(names(x), columns) || nrow(x) != about$pairs) {
+    return(NextMethod())  # not the whole result
+  }
+  check_whole_number(n, "n")
+  # a few names, and how many more there are
+  listed <- function(pairs) {
+    more <- length(pairs) - 3
+    paste0(paste(utils::head(pairs, 3), collapse = ", "), if (more > 0) paste0(" and ", more, " more"))
+  }
+  leader <- function(pairs) {
+    if (length(pairs) == 0) "no pair above 0" else paste0(listed(pairs), if (length(pairs) > 1) " (tied)")
+  }
+  same <- setequal(about$leaders1, about$leaders2)
+  labels <- format(c("Highest average score", "Largest change in `first`", paste("In the top", about$top, "of both")))
+  leaders <- if (same) paste(leader(about$leaders1), "in both fits")
+             else paste0(leader(about$leaders1), " in fit 1, ", leader(about$leaders2), " in fit 2")
+  largest <- paste0(sprintf("%.3f", about$largest), if (about$largest > 0) paste0(" (", listed(about$changed), ")"))
+  in_both <- paste0(about$in_both, if (about$in_both == 1) " pair" else " pairs", " (", about$in_top[1], " in fit 1, ",
+                    about$in_top[2], " in fit 2)")
+  cat(paste0(labels, "  ", c(leaders, largest, in_both)), "", sep = "\n")
+
+  shown <- as.data.frame(utils::head(x, n))
+  # the same number of decimals for all averages, with 3 digits for the largest
+  largest <- max(shown$mean1, shown$mean2)
+  decimals <- if (largest > 0) max(0, 2 - floor(log10(largest))) else 3
+  fixed <- function(values, decimals) sprintf("%.*f", as.integer(decimals), round(values, decimals) + 0)
+  shown[4:5] <- lapply(shown[4:5], fixed, decimals)
+  shown[6:8] <- lapply(shown[6:8], fixed, 3)
+  shown[2:3] <- lapply(shown[2:3], function(place) ifelse(is.na(place), "-", place))
+  print.data.frame(shown, row.names = FALSE)
+  more <- nrow(x) - nrow(shown)
+  if (more > 0) cat("(", more, if (more == 1) " more pair)\n" else " more pairs)\n", sep = "")
+
+  cat("\n")
+  if (length(about$differences) > 0) {
+    cat("The fits differ in ", paste(about$differences, collapse = ", "), ". This can change the ranking too.\n",
+        sep = "")
+  } else if (about$same_seed && !about$same_scores) {
+    cat("Both fits have the same seed, but their scores differ. Something else may not be the same, such as\n",
+        "the outcome, the groups, `cores` or the package versions.\n", sep = "")
+  } else if (about$same_seed) {
+    cat("Both fits have the same seed and settings, so this does not show whether the ranking repeats.\n")
+  }
+  cat("A repeatable ranking can still favor a pair that does not interact.\n")
+  invisible(x)
+}
