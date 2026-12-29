@@ -1,10 +1,13 @@
 Package: bits
 Title: Bayes Interaction Tools
-Version: 0.2.0.9000
+Version: 0.3.0
 Authors@R: 
     person("Chenhao", "Zhao", , "czhao1223@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-5607-7443"))
-Description: Interaction extraction tools based on Bayesian mixed-effect models.
+Description: Scores how strongly pairs of predictors interact. Fits a Bayesian
+    additive regression trees (BART) model, with a random effect for grouped
+    data if needed, and computes SHAP interaction values from its trees. Also
+    ranks and plots the pairs, and shows how uncertain the scores are.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

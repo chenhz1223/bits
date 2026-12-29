@@ -1,11 +1,11 @@
-# bits 0.2.0.9000
+# bits 0.3.0
 
 * New function `fit_interaction()`. It gives the same scores as `calc.interaction()` and also keeps the fitted trees, so the result can be saved and opened again later.
 * `calc.interaction()` and `fit_interaction()` have new options for the number of chains, warm-up draws, kept draws and cores, and for the seed. The defaults have not changed.
 * `summary()` of a fit gives a table of all pairs: the average score, its interval, and the share of posterior draws in which the pair ranks first or in the top 3. The column `first_se` gives the standard error of the share of first places, and warns when a new fit could rank the pairs differently.
 * The help pages recommend 40 chains for final results. In two simulations, this made the ranking more repeatable than the default of 4 chains, but it did not clearly find the real pair more often.
 * A categorical predictor is now scored as one variable, such as `site : x1`, instead of one category at a time, such as `site.B : x1`. This changes the columns that `calc.interaction()` returns for such data. Use `categories = "separate"` for the scores of version 0.2.0.
-* `plot()` of a fit draws the highest pairs with their intervals, a heatmap of all pairs, or the shape of one interaction: how its value changes with the two predictors. This needs the `ggplot2` package.
+* `plot()` of a fit draws the highest pairs with their intervals, a heatmap of all pairs, or the shape of one interaction: how its value changes with the two predictors. The plots use the `ggplot2` package, which is now installed with `bits`.
 * New function `tree_summary()`. It shows how large the trees are, how often each predictor is used, and which pairs the trees combine.
 * Scoring is faster, above all with many rows or predictors. The method has not changed.
 * The help page of `summary()` reports how the ranking did in 900 simulated datasets with 4, 10 or 20 predictors. Pairs with a predictor that has many categories often came first even when nothing interacted, and comparing with shuffled data did not solve this.
