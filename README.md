@@ -4,7 +4,7 @@
 
 It supports grouped data, such as patients within clinics, through a random effect for the group.
 
-**Status:** version 0.5.0. Functions may still change.
+**Status:** version 0.6.0. Functions may still change.
 
 ## Installation
 
@@ -112,6 +112,21 @@ The leader is the same. The order of the weak pairs below it changes, so do not 
 
 The guide [How much does a result depend on the settings?](vignettes/sensitivity.Rmd) goes through these checks for a treatment effect that changes with age, and compares the result with the truth.
 
+## How does a treatment effect change?
+
+For a treatment coded 0/1, three functions help you look at one characteristic, such as age. Here, `fit` is a model with `treatment` and `age` inside `bart()`, and `d` is its data:
+
+```r
+treatment_support(fit, "treatment", "age", d)
+by_age <- contrast_by_region(fit, "treatment", "age", d)
+by_age
+plot(by_age)
+```
+
+`treatment_support()` counts the rows per arm in each region of age. `contrast_by_region()` adds the average difference between treatment and no treatment there, as the trees predict it, minus its average over all rows. `contrast_treatment()` gives this difference for each row and posterior draw. Both need a fit with trees. For a yes/no outcome, the difference is on the probit scale.
+
+These are estimates without intervals, and strong changes often look too small. They are effects of the treatment only if the design of the study supports that. The guide above has a full example.
+
 ## Which pairs compete for first place?
 
 If the question concerns dose, you can use the fit from the first example to rank only pairs involving dose:
@@ -159,7 +174,7 @@ See `?calc.interaction` for the details.
 - **Transformations** such as `log(dose)` must be added to the data as columns before they can be scored.
 - **It has mostly been run on macOS.** The tests also passed on Linux and Windows, but nearly all simulations above were run on a Mac.
 
-The [validation report](https://github.com/chenhz1223/bits/blob/main/simulation/validation_report.md) has the simulations behind version 0.6, with failed rules, runtimes and what we did not test.
+The [validation report](https://github.com/chenhz1223/bits/blob/v0.6.0/simulation/validation_report.md) has the simulations behind version 0.6, with failed rules, runtimes and what we did not test.
 
 The `Python` folder holds earlier experiments with other models. They are not part of the R package, and some no longer run with current Python packages.
 
