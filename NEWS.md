@@ -4,6 +4,7 @@
 * New function `treatment_support()`. It counts the rows, patients and groups of each treatment arm in each region of a modifier, such as age, so you can see where a curve rests on little data. By default, the regions are cut at 1 and 2 standard deviations on both sides of the mean.
 * New function `contrast_by_region()`. It averages the treatment contrast over the rows in each region, with posterior intervals, and `plot()` shows it above the number of rows per arm. We have not yet tested how often these intervals contain the truth.
 * A formula with `offset()` but without groups or other terms outside `bart()` now stops with an error. The offset was ignored without a message, so the model was fitted as if it was not there. Models with groups do use the offset.
+* The help page of `calc.interaction()` says what a smaller `k` does. In 800 simulated datasets, `k = 1` made curves less flat than the default, but not enough, and seemed to raise false findings. So the default settings stay the same.
 
 # bits 0.5.0
 

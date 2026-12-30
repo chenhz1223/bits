@@ -228,8 +228,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   are scored. By default, all pairs are scored. See "Scoring only some pairs" below.
 #' @param k Optional positive, fixed BART leaf shrinkage parameter. Larger values shrink leaf means more.
 #'   Leave this as `NULL` to use the backend prior. For numeric outcomes the usual default is 2.
-#'   For binary outcomes a fixed value replaces the backend's prior on `k`. We have not tested how `k` changes false
-#'   findings, so do not choose it by looking at the ranking.
+#'   For binary outcomes a fixed value replaces the backend's prior on `k`, which we have not tested.
+#'   Do not choose `k` by looking at the ranking. See "A smaller `k`" below.
 #' @param adapt_delta Optional target acceptance probability strictly between 0 and 1 for the Stan
 #'   sampler in `stan4bart`. A higher target can reduce divergences and increase runtime. Check
 #'   `fit$info$divergent` and chain diagnostics after refitting. Leave this as `NULL` to use the
@@ -243,6 +243,14 @@ outcome_scale <- function(bart_model, n_chains) {
 #' chains, with 1000 warm-up and 1000 kept draws each, and a fixed seed of 42. Your own random numbers
 #' are not affected. With groups, repeating the same call can occasionally give slightly different scores,
 #' even with the fixed seed.
+#'
+#' **A smaller `k` makes curves less flat, but may raise false findings.** We compared `k = 1`, 2 and 3 in 800 simulated
+#' datasets with a numeric outcome and a randomized yes/no treatment. For the U-shapes, `k = 1` gave curves with 49% to
+#' 71% of their true size on average, instead of 36% to 67% with the default. In datasets in which no patient
+#' characteristic changed the effect, some pair ranked first in more than half of the draws more often: in 9.5% instead
+#' of 6% with 400 patients, and in 11% instead of 8.5% with 1,000 patients. The chains also agreed less with each other.
+#' `k = 3` made the curves flatter. So the default stays. To check a result, you can fit the model with both values and
+#' compare the rankings with [compare_rankings()].
 #'
 #' **Treatments given within clinics.** If you want to know whether a clinic characteristic changes a treatment
 #' effect, let the effect vary between clinics:
