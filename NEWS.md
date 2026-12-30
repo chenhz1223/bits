@@ -1,6 +1,8 @@
 # bits (development version)
 
 * New function `contrast_treatment()`. For each row and posterior draw, it gives the difference between the predictions of the trees with and without a 0/1 treatment. This is a separate check next to the interaction scores. It covers everything that changes the treatment effect inside `bart()`, not one pair, and leaves out all other terms, such as slopes for clinics. For a yes/no outcome, the difference is on the probit scale.
+* New function `treatment_support()`. It counts the rows, patients and groups of each treatment arm in each region of a modifier, such as age, so you can see where a curve rests on little data. By default, the regions are cut at 1 and 2 standard deviations on both sides of the mean.
+
 # bits 0.5.0
 
 This version helps with many predictors, and with questions about what changes a treatment effect. The default settings have not changed, and models that ran before give the same scores, apart from the small differences between runs that models with groups can have. Only a formula with more than one `bart()` term now stops.
