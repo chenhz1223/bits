@@ -151,8 +151,8 @@ many_categories <- function(fit, pairs) {
 }
 
 # The place of each pair in each draw, 1 for the highest score. `scores` is draws x pairs, and so is the result. Pairs
-# with the same score share the better place, and a score of 0 never gets a place, so it is Inf. The scripts in
-# simulation/ use this function too
+# with the same score share the better place, and a score of 0 never gets a place, so it is Inf. Some scripts in
+# the repository bits-simulations use this function too
 rank_pairs <- function(scores) {
   values <- t(as.matrix(scores))  # pairs x draws, so that the pairs of a draw are next to each other
   # sort all draws at once, which is much faster than calling rank() for each draw

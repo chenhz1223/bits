@@ -2,7 +2,6 @@
 ^\.Rproj\.user$
 ^checks$
 ^\.venv$
-^Python$
 ^dev$
 ^LICENSE\.md$
 ^simulation$

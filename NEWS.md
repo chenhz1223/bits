@@ -1,3 +1,8 @@
+# bits (development version)
+
+* The simulation studies and the validation report have moved to their own repository, [bits-simulations](https://github.com/chenhz1223/bits-simulations). The package itself has not changed. The folder `simulation/`, which the news of older versions mentions, is still in the releases up to 0.6.0.
+* The early Python experiments with other models, and two unfinished R scripts, have moved there too. They were not part of any release.
+
 # bits 0.6.0
 
 This version shows how a treatment effect changes with a characteristic, such as age, and how much data that rests on. The default settings and the way scores are computed have not changed. Only a formula with `offset()` and nothing else outside `bart()` now stops.

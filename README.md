@@ -174,9 +174,7 @@ See `?calc.interaction` for the details.
 - **Transformations** such as `log(dose)` must be added to the data as columns before they can be scored.
 - **It has mostly been run on macOS.** The tests also passed on Linux and Windows, but nearly all simulations above were run on a Mac.
 
-The [validation report](https://github.com/chenhz1223/bits/blob/v0.6.0/simulation/validation_report.md) has the simulations behind version 0.6, with failed rules, runtimes and what we did not test.
-
-The `Python` folder holds earlier experiments with other models. They are not part of the R package, and some no longer run with current Python packages.
+The [validation report](https://github.com/chenhz1223/bits-simulations/blob/main/validation_report.md) has the simulations behind version 0.6, with failed rules, runtimes and what we did not test. The scripts and result tables of all our simulations are in [bits-simulations](https://github.com/chenhz1223/bits-simulations).
 
 ## Related work
 

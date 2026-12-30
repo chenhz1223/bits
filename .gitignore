@@ -51,7 +51,6 @@ po/*~
 rsconnect/
 
 bits.Rproj
-Python/__pycache__/
 .DS_Store
 .pileline
 

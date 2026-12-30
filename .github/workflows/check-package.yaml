@@ -5,7 +5,7 @@ name: Check package
 
 on:
   push:
-    branches: [main, v0.6.0-dev]
+    branches: [main, v0.7.0-dev]
   pull_request:
   workflow_dispatch:
 
