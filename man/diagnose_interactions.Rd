@@ -51,6 +51,8 @@ differences and whether the chain means of those differences agree. The ranges o
 when every chain favors the same pair. \code{mcse} says how far the average score may be from the one that endless
 chains would give. Compare it with the differences between pairs that matter to you.
 
+\code{plot(fit, type = "chains")} draws the average score of each chain.
+
 \strong{What to do.} If \code{rhat} is well above 1 or the effective numbers of draws are low, use longer chains (\code{warmup}
 and \code{draws}). If the chains agree but the share for ranking first is still uncertain, use more \code{chains}.
 

@@ -1,11 +1,12 @@
 #' Plot how strongly the pairs interact
 #'
-#' Draws the highest pairs with their intervals, a heatmap of all pairs, or the shape of one interaction.
+#' Draws the highest pairs with their intervals, the average scores of each chain, a heatmap of all pairs, or the shape
+#' of one interaction.
 #'
 #' @param x A fit from [fit_interaction()].
-#' @param type `"strength"` for the highest pairs with intervals, `"heatmap"` for the average score of
-#'   every pair, or `"shape"` for how one pair interacts.
-#' @param pairs How many pairs to show in the strength plot.
+#' @param type `"strength"` for the highest pairs with intervals, `"chains"` for the average score of the highest pairs
+#'   in each chain, `"heatmap"` for the average score of every pair, or `"shape"` for how one pair interacts.
+#' @param pairs How many pairs to show in the strength plot and in the plot of the chains.
 #' @param level Width of the intervals in the strength and shape plots, such as 0.95 for a 95% interval.
 #' @param pair The two predictors to show in the shape plot, such as `c("x3", "x4")`. The first one goes on
 #'   the x-axis and the second one sets the color. By default, this is the pair with the highest average score.
@@ -19,9 +20,15 @@
 #' far from the other pairs stands out. An interval above 0 is not a test: noise alone also gives scores
 #' above 0.
 #'
+#' The plot of the chains shows whether a new fit would give similar scores. Each circle is the average score of a pair
+#' in one chain, and the vertical mark is the average over all chains. Each chain starts from the beginning, so circles
+#' that are far apart mean that the score is uncertain. To judge the order of two pairs, use [compare_pairs()], because
+#' their circles can overlap even when every chain favors the same pair. [diagnose_interactions()] gives the numbers and
+#' explains what to do. Chains that agree are not evidence for an interaction.
+#'
 #' The colors of the heatmap run from 0 to the highest score in this fit. A dark cell is therefore strong
 #' only compared with the other pairs, so check the numbers in the legend. If only some pairs were scored, with
-#' `pairs_with` in [fit_interaction()], the strength plot and the heatmap show only these.
+#' `pairs_with` in [fit_interaction()], the strength plot, the plot of the chains and the heatmap show only these.
 #'
 #' The shape plot has one point per row of the data. Its height is the interaction value: how much the two
 #' predictors together move the prediction for that row up or down, beyond what each does alone. The point
@@ -74,6 +81,7 @@
 #'
 #' fit <- fit_interaction(y ~ x1 + x2 + x3 + x4, d)
 #' plot(fit)
+#' plot(fit, type = "chains")
 #' plot(fit, type = "heatmap")
 #' plot(fit, type = "shape", pair = c("x3", "x4"))
 #'
@@ -81,13 +89,15 @@
 #' plot(fit) + ggplot2::ggtitle("Simulated data")
 #' @importFrom ggplot2 .data
 #' @export
-plot.bits_fit <- function(x, type = c("strength", "heatmap", "shape"), pairs = 10, level = 0.95, pair = NULL, ...) {
+plot.bits_fit <- function(x, type = c("strength", "chains", "heatmap", "shape"), pairs = 10, level = 0.95,
+                          pair = NULL, ...) {
   type <- match.arg(type)
   check_whole_number(pairs, "pairs")
   check_level(level)
   if (type == "shape") check_trees(x, "The shape plot")
   switch(type,
          strength = plot_strength(summary(x, level = level), pairs, level, some_pairs_title(x)),
+         chains = plot_chains(x, pairs),
          heatmap = plot_heatmap(mean_scores(x$scores), names(x$predictors), scored_pairs(x), some_pairs_title(x)),
          shape = plot_shape(x, if (is.null(pair)) highest_pair(x) else pair, level))
 }
@@ -108,6 +118,30 @@ plot_strength <- function(ranking, pairs, level, title = NULL) {
     ggplot2::scale_x_continuous(limits = c(0, NA), expand = ggplot2::expansion(mult = c(0.01, 0.05))) +
     ggplot2::labs(x = paste0("Interaction score (average and ", 100 * level, "% posterior score interval)"), y = NULL,
                   subtitle = title) +
+    ggplot2::theme_minimal(base_size = 12) +
+    ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank())
+}
+
+# the highest pairs, strongest at the top: a circle for the average score in each chain and a mark for all of them
+plot_chains <- function(fit, pairs) {
+  chains <- fit_info(fit)$chains
+  if (is.na(chains)) {
+    stop("This fit does not say which draws belong to which chain. Fit the model again.", call. = FALSE)
+  }
+  if (chains < 2) stop("This fit has only one chain, so there is nothing to compare.", call. = FALSE)
+  means <- mean_scores(fit$scores)
+  shown <- utils::head(order(-means), pairs)
+  by_chain <- lapply(fit$scores[shown], function(x) colMeans(matrix(x, ncol = chains)))
+  names <- factor(names(fit$scores)[shown], levels = rev(names(fit$scores)[shown]))
+  points <- data.frame(pair = rep(names, each = chains), chain = rep(seq_len(chains), length(shown)),
+                       mean = unlist(by_chain, use.names = FALSE))
+  overall <- data.frame(pair = names, mean = unname(means[shown]))
+  ggplot2::ggplot(points, ggplot2::aes(x = .data$mean, y = .data$pair)) +
+    ggplot2::geom_point(data = overall, shape = "|", colour = "grey45", size = 7) +
+    ggplot2::geom_point(shape = 21, colour = "#2370cd", fill = "#2370cd59", size = 2.8) +
+    ggplot2::scale_x_continuous(limits = c(0, NA), expand = ggplot2::expansion(mult = c(0.01, 0.05))) +
+    ggplot2::labs(x = "Average score in each chain (circles) and in all chains (mark)", y = NULL,
+                  subtitle = some_pairs_title(fit)) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(panel.grid.major.y = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank())
 }

@@ -58,3 +58,20 @@ test_that("a real fit can be drawn, also with a categorical predictor", {
   expect_false(anyNA(heatmap$data$mean))
   expect_equal(nrow(heatmap$data), ncol(fit$scores))
 })
+
+test_that("the plot of the chains has the average score of each pair in each chain", {
+  scores <- data.frame(a = c(1, 3, 5, 7), b = c(4, 4, 6, 6), c = 0)
+  names(scores) <- c("x2 : x1", "x3 : x1", "x3 : x2")
+  fit <- structure(list(scores = scores, scale = c(1, 1), predictors = list(x1 = list(), x2 = list(), x3 = list()),
+                        settings = list(chains = 2, draws = 2)), class = "bits_fit")
+  p <- plot(fit, type = "chains", pairs = 2)
+  expect_equal(as.character(p$data$pair), rep(c("x3 : x1", "x2 : x1"), each = 2))
+  expect_equal(p$data$chain, c(1, 2, 1, 2))
+  expect_equal(p$data$mean, c(4, 6, 2, 6))
+  expect_equal(p$layers[[1]]$data$mean, c(5, 4))
+  expect_equal(levels(p$data$pair), c("x2 : x1", "x3 : x1"))
+  fit$scale <- 1
+  expect_error(plot(fit, type = "chains"), "does not say which draws")
+  fit$settings <- list(chains = 1, draws = 4)
+  expect_error(plot(fit, type = "chains"), "only one chain")
+})

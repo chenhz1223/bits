@@ -6,7 +6,7 @@
 \usage{
 \method{plot}{bits_fit}(
   x,
-  type = c("strength", "heatmap", "shape"),
+  type = c("strength", "chains", "heatmap", "shape"),
   pairs = 10,
   level = 0.95,
   pair = NULL,
@@ -16,10 +16,10 @@
 \arguments{
 \item{x}{A fit from \code{\link[=fit_interaction]{fit_interaction()}}.}
 
-\item{type}{\code{"strength"} for the highest pairs with intervals, \code{"heatmap"} for the average score of
-every pair, or \code{"shape"} for how one pair interacts.}
+\item{type}{\code{"strength"} for the highest pairs with intervals, \code{"chains"} for the average score of the highest pairs
+in each chain, \code{"heatmap"} for the average score of every pair, or \code{"shape"} for how one pair interacts.}
 
-\item{pairs}{How many pairs to show in the strength plot.}
+\item{pairs}{How many pairs to show in the strength plot and in the plot of the chains.}
 
 \item{level}{Width of the intervals in the strength and shape plots, such as 0.95 for a 95\% interval.}
 
@@ -33,7 +33,8 @@ A \code{ggplot} object, which can be changed with the functions of the \code{ggp
 loop or a function, use \code{\link[=print]{print()}} to draw it.
 }
 \description{
-Draws the highest pairs with their intervals, a heatmap of all pairs, or the shape of one interaction.
+Draws the highest pairs with their intervals, the average scores of each chain, a heatmap of all pairs, or the shape
+of one interaction.
 }
 \details{
 The strength plot and the heatmap show the same numbers as \code{\link[=summary.bits_fit]{summary.bits_fit()}}. Scores are in the units
@@ -43,9 +44,15 @@ The strength plot starts at 0 because scores are never negative. A pair whose in
 far from the other pairs stands out. An interval above 0 is not a test: noise alone also gives scores
 above 0.
 
+The plot of the chains shows whether a new fit would give similar scores. Each circle is the average score of a pair
+in one chain, and the vertical mark is the average over all chains. Each chain starts from the beginning, so circles
+that are far apart mean that the score is uncertain. To judge the order of two pairs, use \code{\link[=compare_pairs]{compare_pairs()}}, because
+their circles can overlap even when every chain favors the same pair. \code{\link[=diagnose_interactions]{diagnose_interactions()}} gives the numbers and
+explains what to do. Chains that agree are not evidence for an interaction.
+
 The colors of the heatmap run from 0 to the highest score in this fit. A dark cell is therefore strong
 only compared with the other pairs, so check the numbers in the legend. If only some pairs were scored, with
-\code{pairs_with} in \code{\link[=fit_interaction]{fit_interaction()}}, the strength plot and the heatmap show only these.
+\code{pairs_with} in \code{\link[=fit_interaction]{fit_interaction()}}, the strength plot, the plot of the chains and the heatmap show only these.
 
 The shape plot has one point per row of the data. Its height is the interaction value: how much the two
 predictors together move the prediction for that row up or down, beyond what each does alone. The point
@@ -96,6 +103,7 @@ d$y <- d$x1 + d$x2 + d$x3 * d$x4 + rnorm(200, 0, 0.3)
 
 fit <- fit_interaction(y ~ x1 + x2 + x3 + x4, d)
 plot(fit)
+plot(fit, type = "chains")
 plot(fit, type = "heatmap")
 plot(fit, type = "shape", pair = c("x3", "x4"))
 

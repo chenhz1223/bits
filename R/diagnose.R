@@ -18,6 +18,8 @@
 #' when every chain favors the same pair. `mcse` says how far the average score may be from the one that endless
 #' chains would give. Compare it with the differences between pairs that matter to you.
 #'
+#' `plot(fit, type = "chains")` draws the average score of each chain.
+#'
 #' **What to do.** If `rhat` is well above 1 or the effective numbers of draws are low, use longer chains (`warmup`
 #' and `draws`). If the chains agree but the share for ranking first is still uncertain, use more `chains`.
 #'
