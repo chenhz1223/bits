@@ -27,7 +27,8 @@
 #' * `predictors`: for each scored predictor, its columns in `X` and, if it is categorical, its categories.
 #' * `scale`: for each chain, the number that turns a value from the trees into the units of the outcome.
 #' * `formula`: the model formula, as text.
-#' * `settings`: the settings used, such as `power`, `seed`, `categories` and `pairs_with`.
+#' * `settings`: the settings used, such as `power`, `seed`, `categories` and `pairs_with`. For `k` and `adapt_delta`,
+#'   `NULL` records that the backend selected the default.
 #' * `info`: what you need to understand a saved fit later. Fits saved with version 0.3 can still be used, but do not
 #'   have it. It is a list with:
 #'     * `versions`: the versions of R, `bits` and the packages that fitted the model.
@@ -66,12 +67,14 @@
 fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
                             chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42,
                             categories = c("together", "separate"), keep_trees = TRUE,
-                            pairs_with = NULL) {
+                            pairs_with = NULL, k = NULL, adapt_delta = NULL) {
   categories <- match.arg(categories)
   if (!inherits(formula, "formula") || length(formula) != 3) {
     stop("`formula` must be a formula with an outcome, such as y ~ x1 + x2.", call. = FALSE)
   }
   if (!is.data.frame(data)) stop("`data` must be a data frame.", call. = FALSE)
+  if (!is.null(k)) check_positive(k, "k")
+  if (!is.null(adapt_delta)) check_positive(adapt_delta, "adapt_delta", below = 1)
   check_positive(power, "power")
   check_positive(base, "base", below = 1)
   check_whole_number(n_trees, "n_trees")
@@ -87,7 +90,8 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
   pairs_with <- unique(pairs_with)
   warnings <- character()
   kept <- withCallingHandlers(
-    fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed, categories, pairs_with),
+    fit_bart(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed, categories, pairs_with,
+             k = k, adapt_delta = adapt_delta),
     warning = function(w) warnings <<- c(warnings, conditionMessage(w)))  # keep a copy. The user still sees them
   predictors <- if (categories == "together") kept$predictors else separate_predictors(kept$X, kept$predictors)
   if (length(predictors) < 2) stop("Interactions need at least 2 predictors inside bart().", call. = FALSE)
@@ -105,7 +109,7 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
                  formula = paste(trimws(deparse(formula)), collapse = " "),
                  settings = list(power = power, base = base, n_trees = n_trees, chains = chains, warmup = warmup,
                                  draws = draws, cores = cores, seed = seed, categories = categories,
-                                 pairs_with = pairs_with),
+                                 pairs_with = pairs_with, k = k, adapt_delta = adapt_delta),
                  info = info),
             class = "bits_fit")
 }

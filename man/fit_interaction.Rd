@@ -17,7 +17,9 @@ fit_interaction(
   seed = 42,
   categories = c("together", "separate"),
   keep_trees = TRUE,
-  pairs_with = NULL
+  pairs_with = NULL,
+  k = NULL,
+  adapt_delta = NULL
 )
 }
 \arguments{
@@ -53,6 +55,15 @@ but \code{\link[=tree_summary]{tree_summary()}} and the shape plot do not work w
 
 \item{pairs_with}{Names of scored predictors, such as \code{"treatment"}. Only the pairs that contain at least one of them
 are scored. By default, all pairs are scored. See "Scoring only some pairs" below.}
+
+\item{k}{Optional positive, fixed BART leaf shrinkage parameter. Larger values shrink leaf means more.
+Leave this as \code{NULL} to use the backend prior. For numeric outcomes the usual default is 2.
+For binary outcomes a fixed value replaces the backend's prior on \code{k}.}
+
+\item{adapt_delta}{Optional target acceptance probability strictly between 0 and 1 for the Stan
+sampler in \code{stan4bart}. A higher target can reduce divergences and increase runtime. Check
+\code{fit$info$divergent} and chain diagnostics after refitting. Leave this as \code{NULL} to use the
+backend default. Models fitted by \code{dbarts} have no Stan sampler.}
 }
 \value{
 An object of class \code{bits_fit}, a list with:
@@ -64,7 +75,8 @@ An object of class \code{bits_fit}, a list with:
 \item \code{predictors}: for each scored predictor, its columns in \code{X} and, if it is categorical, its categories.
 \item \code{scale}: for each chain, the number that turns a value from the trees into the units of the outcome.
 \item \code{formula}: the model formula, as text.
-\item \code{settings}: the settings used, such as \code{power}, \code{seed}, \code{categories} and \code{pairs_with}.
+\item \code{settings}: the settings used, such as \code{power}, \code{seed}, \code{categories} and \code{pairs_with}. For \code{k} and \code{adapt_delta},
+\code{NULL} records that the backend selected the default.
 \item \code{info}: what you need to understand a saved fit later. Fits saved with version 0.3 can still be used, but do not
 have it. It is a list with:
 \itemize{

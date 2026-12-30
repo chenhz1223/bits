@@ -220,6 +220,13 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   one score for each category.
 #' @param pairs_with Names of scored predictors, such as `"treatment"`. Only the pairs that contain at least one of them
 #'   are scored. By default, all pairs are scored. See "Scoring only some pairs" below.
+#' @param k Optional positive, fixed BART leaf shrinkage parameter. Larger values shrink leaf means more.
+#'   Leave this as `NULL` to use the backend prior. For numeric outcomes the usual default is 2.
+#'   For binary outcomes a fixed value replaces the backend's prior on `k`.
+#' @param adapt_delta Optional target acceptance probability strictly between 0 and 1 for the Stan
+#'   sampler in `stan4bart`. A higher target can reduce divergences and increase runtime. Check
+#'   `fit$info$divergent` and chain diagnostics after refitting. Leave this as `NULL` to use the
+#'   backend default. Models fitted by `dbarts` have no Stan sampler.
 #'
 #' @details
 #' **Model.** If the formula has a term outside `bart()`, the model is fitted with
@@ -348,10 +355,11 @@ outcome_scale <- function(bart_model, n_chains) {
 calc.interaction <- function(formula, data, power = 2,
                              base = 0.95, n_trees = 50,
                              chains = 4, warmup = 1000, draws = 1000, cores = 4, seed = 42,
-                             categories = c("together", "separate"), pairs_with = NULL){
+                             categories = c("together", "separate"), pairs_with = NULL,
+                             k = NULL, adapt_delta = NULL) {
   fit_interaction(formula, data, power = power, base = base, n_trees = n_trees,
                   chains = chains, warmup = warmup, draws = draws, cores = cores, seed = seed,
-                  categories = categories, pairs_with = pairs_with)$scores
+                  categories = categories, pairs_with = pairs_with, k = k, adapt_delta = adapt_delta)$scores
 }
 
 # Column names such as `x 2` stop stan4bart, so give them simple names for the fit. `original` has the user's names,
@@ -380,7 +388,7 @@ restore_names <- function(columns, original) {
 
 # Fits the BART model that fit_interaction() scores, and returns what keep_model() keeps of it
 fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws, cores, seed, categories,
-                     pairs_with) {
+                     pairs_with, k = NULL, adapt_delta = NULL) {
   # the fixed seed below also resets the user's random numbers, so put them back at the end, even after an error
   state <- random_state()
   on.exit(restore_random_state(state))
@@ -399,22 +407,30 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
   uses_bart2 <- !has_groups && (all(in_bart) || !any(in_bart))
   check_input(user_formula, user_data, uses_stan4bart = !uses_bart2, categories, pairs_with)
   if (uses_bart2){
+    if (!is.null(adapt_delta)) {
+      stop("`adapt_delta` requires a model fitted by stan4bart. This model uses dbarts.", call. = FALSE)
+    }
     predictors <- names(separate_data(formula,data)[[2]])
     bart_formula <- reformulate(paste0("`", predictors, "`"), response = formula[[2]])
     # same chains, iterations and seed as the stan4bart call below
-    bart_model <- dbarts::bart2(bart_formula, data = data, power = power, base = base, n.trees = n_trees,
+    # bart2 inspects the call. Omitting k preserves its outcome-specific prior.
+    bart_call <- quote(dbarts::bart2(bart_formula, data = data, power = power, base = base, n.trees = n_trees,
                         n.chains = chains, n.threads = cores, n.burn = warmup, n.samples = draws,
                         seed = seed, keepTrees = TRUE, sigest = noise_estimate(data, formula[[2]], predictors),
-                        keepTrainingFits = FALSE)  # the predictions are not used, and take much memory
+                        keepTrainingFits = FALSE))
+    if (!is.null(k)) bart_call$k <- as.double(k)
+    bart_model <- eval(bart_call)
   }
   else{
     # stan4bart reads the formula from its own call, so the call must hold the formula itself and not its name here.
     # do.call() does that. `data` stays a name, because the whole table would otherwise become part of the call
-    bart_model <- do.call(stan4bart, list(formula = formula, data = quote(data), chains = chains,
-                                          iter = warmup + draws, warmup = warmup, cores = cores, seed = seed,
-                                          verbose = 1,
-                                          bart_args = list(power = power, base = base, n.trees = n_trees,
-                                                           keepTrees = TRUE)))
+    bart_args <- list(power = power, base = base, n.trees = n_trees, keepTrees = TRUE)
+    if (!is.null(k)) bart_args$k <- as.double(k)
+    args <- list(formula = formula, data = quote(data), chains = chains,
+                 iter = warmup + draws, warmup = warmup, cores = cores, seed = seed,
+                 verbose = 1, bart_args = bart_args)
+    if (!is.null(adapt_delta)) args$stan_args <- list(adapt_delta = as.double(adapt_delta))
+    bart_model <- do.call(stan4bart, args)
   }
   kept <- keep_model(bart_model)
   predictors <- find_predictors(kept$X, data)

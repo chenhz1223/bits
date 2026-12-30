@@ -16,7 +16,9 @@ calc.interaction(
   cores = 4,
   seed = 42,
   categories = c("together", "separate"),
-  pairs_with = NULL
+  pairs_with = NULL,
+  k = NULL,
+  adapt_delta = NULL
 )
 }
 \arguments{
@@ -49,6 +51,15 @@ one score for each category.}
 
 \item{pairs_with}{Names of scored predictors, such as \code{"treatment"}. Only the pairs that contain at least one of them
 are scored. By default, all pairs are scored. See "Scoring only some pairs" below.}
+
+\item{k}{Optional positive, fixed BART leaf shrinkage parameter. Larger values shrink leaf means more.
+Leave this as \code{NULL} to use the backend prior. For numeric outcomes the usual default is 2.
+For binary outcomes a fixed value replaces the backend's prior on \code{k}.}
+
+\item{adapt_delta}{Optional target acceptance probability strictly between 0 and 1 for the Stan
+sampler in \code{stan4bart}. A higher target can reduce divergences and increase runtime. Check
+\code{fit$info$divergent} and chain diagnostics after refitting. Leave this as \code{NULL} to use the
+backend default. Models fitted by \code{dbarts} have no Stan sampler.}
 }
 \value{
 A data frame with one row per posterior draw (4000 by default) and one column per pair,

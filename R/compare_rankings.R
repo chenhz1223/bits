@@ -147,11 +147,18 @@ fit_differences <- function(fit1, fit2, cores = FALSE) {
     paste0(name, " (", format(value1), " and ", format(value2), ")")
   }
   setting <- function(name) both(paste0("`", name, "`"), fit1$settings[[name]], fit2$settings[[name]])
+  optional <- function(name) {
+    value <- function(fit) {
+      x <- fit$settings[[name]]
+      if (is.null(x)) "default" else format(x, digits = 15)
+    }
+    both(paste0("`", name, "`"), value(fit1), value(fit2))
+  }
   rows <- both("the number of rows", fit_info(fit1)$rows, fit_info(fit2)$rows)
   c(if (!identical(fit1$formula, fit2$formula)) "the formula",
     both("the type of outcome", fit_info(fit1)$outcome_type, fit_info(fit2)$outcome_type),
     unlist(lapply(c("power", "base", "n_trees"), setting)),
-    rows,
+    optional("k"), optional("adapt_delta"), rows,
     if (is.null(rows) && !same_predictors(fit1, fit2)) "the values of the predictors",
     unlist(lapply(c("chains", "warmup", "draws", if (cores) "cores"), setting)))
 }
