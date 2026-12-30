@@ -250,6 +250,28 @@ outcome_scale <- function(bart_model, n_chains) {
 #' uninterpretable. The two parts share the treatment effect, so do not read the coefficients of either part on their
 #' own. `bits` does not use them. The results above come from models with this warning.
 #'
+#' **Repeated visits.** If your data have several rows per patient, add a patient term, such as
+#' `y ~ bart(treatment + age + time) + (1 | patient)`. Without it, ordinary differences between patients can look like
+#' an interaction. We tested this in 1,200 simulated datasets with a numeric outcome, 100 or 250 patients, 4 visits each
+#' and a treatment that was randomized between patients:
+#' * Without a real interaction, some pair ranked first in more than half of the draws in 7% to 43% of the datasets
+#'   without the patient term, and in 3% to 6% with it.
+#' * With the patient term, the real pair had the highest average score in 97% to 100% of the datasets if time changed
+#'   the treatment effect. If a patient characteristic changed it, it was 93% to 98% with 250 patients, but only 42% to
+#'   75% with 100 patients.
+#'
+#' **Yes/no outcomes.** Count the events, not only the rows. We tested 1,800 simulated datasets with 20 clinics, a
+#' randomized treatment, a strong interaction with a patient characteristic or none, and `(1 + treatment | clinic)`:
+#' * Without a real interaction, some pair ranked first in more than half of the draws in at most 2% of the datasets.
+#' * The real pair had the highest average score in 88% to 100% of the datasets with about 50 events or more, but only
+#'   in 66% to 67% with about 20 events among 400 patients.
+#' * The highest pair is often not clearly ahead, although the real interaction was strong. Some pair ranked first in
+#'   more than half of the draws in 2% to 9% of the datasets with about 20 events, in 33% to 62% with 400 patients and
+#'   20% or 50% events or with 1,000 patients and 5% events, and in 99% to 100% with 1,000 patients and 20% or 50%
+#'   events.
+#' * `stan4bart` often reports divergent transitions: at least one in 93% to 100% of these models with 5% events, and
+#'   still in 22% to 68% with 50% events. The results above include them.
+#'
 #' **Score.** For each draw, the signed SHAP interaction values of a pair are added over the trees.
 #' The score is the absolute value of that sum, averaged over the observations. Effects that cancel
 #' between trees therefore do not count. A draw whose trees cannot hold an interaction scores 0.

@@ -6,6 +6,7 @@
 * With `categories = "separate"`, a category can again have the same name as a column. If `data` has a column `site.A` next to category `A` of `site`, the category is now called `site[A]`. Version 0.4.2 stopped with an error.
 * A formula with more than one `bart()` term, such as `y ~ bart(x1 + x2) + bart(x3)`, now stops with an error. Only the first term was checked, so the outcome could be a predictor in the second. The model put the predictors of all terms into the same trees, so `y ~ bart(x1 + x2 + x3)` is the same model.
 * A model without groups can now have as many predictors as rows, or more. With a numeric outcome, it stopped with the error "sigma estimate is NaN". The prior for the noise then starts from the standard deviation of the outcome, as in the BART package. With so few rows, expect to miss real interactions: see the limits on the help page of `calc.interaction()`.
+* The README and the help page of `calc.interaction()` say how reliable the rankings are for yes/no outcomes and for several visits per patient, from a new simulation with 3,000 datasets. The main advice: add `(1 | patient)` if a patient has several rows, and count the events of a yes/no outcome. The scripts and the summary table are in `simulation/outcomes`.
 * `compare_rankings()` stops if a predictor has the same name in both fits but stands for something else, such as a category in one and a column of the data in the other.
 
 # bits 0.4.2
