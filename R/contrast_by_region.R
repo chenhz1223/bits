@@ -7,11 +7,8 @@
 #' @inheritParams treatment_support
 #' @param fit The result of [fit_interaction()], with its trees.
 #' @param center `TRUE` subtracts the average contrast over all rows in each draw, so 0 is the average of the rows used.
-#' @param level Width of the intervals, such as 0.95 for a 95% interval.
 #'
-#' @details The contrast is averaged over the rows of a region within each draw. The table then has the average and the
-#' interval of these averages over the draws. So the interval is about the average of the region, not about a single
-#' patient. Each interval is for one region by itself, not for all regions together. Each row has the same weight, so a
+#' @details The contrast is averaged over the draws and over the rows of a region. Each row has the same weight, so a
 #' patient with more visits counts more.
 #'
 #' The patients in a region also differ in their other characteristics, which can change their contrast too. The
@@ -23,17 +20,20 @@
 #'
 #' In the plot, a hollow point marks a region in which one arm has no rows. The contrast there rests on other regions.
 #'
-#' BART pulls effects towards 0, most strongly where there is little data. An interval that contains 0 is therefore no
-#' evidence that the region does not differ from the average, or, with `center = FALSE`, that the treatment has no
-#' effect there.
+#' **The averages are estimates, and strong changes often look too small.** BART pulls effects towards 0, most
+#' strongly where there is little data. A curve that looks flat, or an end that looks weak, is therefore no evidence
+#' that the effect is the same everywhere.
 #'
-#' **Take care at the ends of a curve.** A strong change there probably looks too small, and its interval can miss the
-#' truth. We looked at the contrast of single rows in 300 simulated datasets with a U-shape and 400 or 1,000 patients.
-#' Closer than 1 standard deviation to the mean of the modifier, 95% intervals contained the truth for 93% to 97% of the
-#' rows. Beyond 2 standard deviations, it was only 20% to 66%. We have not yet tested the averages of regions.
+#' **Why there are no intervals.** We tested 95% posterior intervals of these averages in 200 simulated datasets with
+#' 1,000 patients, each with one and with two modifiers, and they were misleading. For a U-shape, they contained the
+#' true average in only 38% to 52% of the fits closer than 1 standard deviation to the mean of the modifier, in 82% to
+#' 90% between 1 and 2, and in 27% to 55% beyond 2. For a threshold, it was 96% to 99% when the predictors were not
+#' correlated, and 77% to 95% with a correlation of 0.6. In the middle, the average of many rows has a narrow interval,
+#' so even a small error makes it miss. At the ends, the estimate is pulled towards 0 so strongly that even a wide
+#' interval misses. So do not compute such an interval from [contrast_treatment()] either.
 #'
-#' @return A data frame with the columns of [treatment_support()], followed by `contrast`, `lower` and `upper`. These
-#'   three are `NA` for a region without rows. `plot()` gives a `ggplot` object.
+#' @return A data frame with the columns of [treatment_support()], followed by `contrast`, which is `NA` for a region
+#'   without rows. `plot()` gives a `ggplot` object.
 #'
 #' @examplesIf interactive()
 #' set.seed(1)
@@ -46,48 +46,38 @@
 #' plot(by_age)
 #' @export
 contrast_by_region <- function(fit, treatment, modifier, data, breaks = NULL, patient = NULL, group = NULL,
-                               center = TRUE, level = 0.95) {
-  check_level(level)
+                               center = TRUE) {
   support <- treatment_support(fit, treatment, modifier, data, breaks, patient, group)
   contrast <- contrast_treatment(fit, treatment, center)
   # treatment_support() has checked that these rows are the rows of the fit
   region <- modifier_regions(rows_of_fit(fit, data)[[modifier]], breaks)
-  rows <- tabulate(region, nlevels(region))
-  sums <- rowsum(contrast, as.integer(region))  # regions x draws, without the empty regions
-  drawn <- vapply(seq_along(rows), function(r) {
-    if (rows[r] == 0) return(rep(NA_real_, 3))
-    average <- sums[as.character(r), ] / rows[r]
-    c(mean(average), stats::quantile(average, c((1 - level) / 2, (1 + level) / 2), names = FALSE))
-  }, numeric(3))
-  support$contrast <- drawn[1, ]
-  support$lower <- drawn[2, ]
-  support$upper <- drawn[3, ]
-  structure(support, class = c("bits_contrast", class(support)), units = fit$info$units, centered = center,
-            level = level)
+  # rows with the same weight, so averaging over the draws first gives the same number. NA for a region without rows
+  support$contrast <- as.vector(tapply(rowMeans(contrast), region, mean))
+  structure(support, class = c("bits_contrast", class(support)), units = fit$info$units, centered = center)
 }
 
 #' @export
 print.bits_contrast <- function(x, digits = 3, ...) {
   print.bits_support(x, digits = digits, ...)
-  if (!is.null(attr(x, "level"))) {
+  if (!is.null(attr(x, "units"))) {
     cat("\n`contrast` is the average treatment contrast of the trees ",
         if (startsWith(attr(x, "units"), "probit")) "on the " else "in the ", attr(x, "units"),
-        if (attr(x, "centered")) ", minus its average over all rows", ", with ", 100 * attr(x, "level"),
-        "% posterior intervals.\n", sep = "")
+        if (attr(x, "centered")) ", minus its average over all rows", ".\n",
+        "These are estimates, and strong changes often look too small. See ?contrast_by_region.\n", sep = "")
   }
   invisible(x)
 }
 
 #' @export
 plot.bits_contrast <- function(x, ...) {
-  if (is.null(attr(x, "level"))) {
+  if (is.null(attr(x, "units"))) {
     stop("Plot the whole result of contrast_by_region(), not a part of it.", call. = FALSE)
   }
   panels <- c(paste0("Contrast", if (attr(x, "centered")) ", centered", "\n(", gsub("`", "", attr(x, "units")), ")"),
               "Rows per arm")
   region <- factor(x$region, levels = x$region)
   panel <- function(i) factor(panels[i], levels = panels)
-  contrasts <- data.frame(region, value = x$contrast, lower = x$lower, upper = x$upper, panel = panel(1),
+  contrasts <- data.frame(region, value = x$contrast, panel = panel(1),
                           both = x$rows_0 > 0 & x$rows_1 > 0)
   contrasts <- contrasts[!is.na(contrasts$value), ]
   counts <- data.frame(region = rep(region, 2), value = c(x$rows_0, x$rows_1), panel = panel(2),
@@ -96,11 +86,9 @@ plot.bits_contrast <- function(x, ...) {
   ggplot2::ggplot(counts, ggplot2::aes(x = .data$region, y = .data$value)) +
     ggplot2::geom_hline(data = data.frame(panel = panel(1)), ggplot2::aes(yintercept = 0), colour = "grey60",
                         linewidth = 0.4) +
-    ggplot2::geom_linerange(data = contrasts, ggplot2::aes(ymin = .data$lower, ymax = .data$upper),
-                            colour = "grey30", linewidth = 0.8) +
     # hollow if an arm has no rows
     ggplot2::geom_point(data = contrasts, shape = ifelse(contrasts$both, 16, 21), colour = "grey30", fill = "white",
-                        size = 2) +
+                        size = 2.8) +
     ggplot2::geom_col(ggplot2::aes(fill = .data$arm), position = side, width = 0.62) +
     ggplot2::geom_text(ggplot2::aes(label = .data$value, group = .data$arm), position = side, vjust = -0.4, size = 3.2,
                        colour = "grey30") +
@@ -110,9 +98,9 @@ plot.bits_contrast <- function(x, ...) {
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0.02, 0.12))) +
     ggplot2::scale_fill_manual(values = category_colors[1:2], name = attr(x, "treatment")) +
     ggplot2::labs(x = attr(x, "modifier"), y = NULL,
-                  subtitle = paste0("Average contrast of the rows in each region, with ", 100 * attr(x, "level"),
-                                    "% posterior intervals.\nEach row used by the model has the same weight.",
+                  subtitle = paste0("Average contrast of the rows in each region.",
                                     if (attr(x, "centered")) " 0 is the average of all rows.",
+                                    "\nEstimates: strong changes often look too small.",
                                     if (!all(contrasts$both)) "\nHollow point: no rows in one arm.")) +
     ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(panel.grid.major.x = ggplot2::element_blank(), panel.grid.minor = ggplot2::element_blank(),

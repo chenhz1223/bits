@@ -12,8 +12,7 @@ contrast_by_region(
   breaks = NULL,
   patient = NULL,
   group = NULL,
-  center = TRUE,
-  level = 0.95
+  center = TRUE
 )
 }
 \arguments{
@@ -35,12 +34,10 @@ and the group, such as the clinic. Without them, patients or groups are not coun
 identifier of their own: if the numbers start again in each clinic, combine clinic and number first.}
 
 \item{center}{\code{TRUE} subtracts the average contrast over all rows in each draw, so 0 is the average of the rows used.}
-
-\item{level}{Width of the intervals, such as 0.95 for a 95\% interval.}
 }
 \value{
-A data frame with the columns of \code{\link[=treatment_support]{treatment_support()}}, followed by \code{contrast}, \code{lower} and \code{upper}. These
-three are \code{NA} for a region without rows. \code{plot()} gives a \code{ggplot} object.
+A data frame with the columns of \code{\link[=treatment_support]{treatment_support()}}, followed by \code{contrast}, which is \code{NA} for a region
+without rows. \code{plot()} gives a \code{ggplot} object.
 }
 \description{
 Averages \code{\link[=contrast_treatment]{contrast_treatment()}} over the rows in each region of one modifier, such as age, and puts the counts of
@@ -48,9 +45,7 @@ Averages \code{\link[=contrast_treatment]{contrast_treatment()}} over the rows i
 of the curve rests on.
 }
 \details{
-The contrast is averaged over the rows of a region within each draw. The table then has the average and the
-interval of these averages over the draws. So the interval is about the average of the region, not about a single
-patient. Each interval is for one region by itself, not for all regions together. Each row has the same weight, so a
+The contrast is averaged over the draws and over the rows of a region. Each row has the same weight, so a
 patient with more visits counts more.
 
 The patients in a region also differ in their other characteristics, which can change their contrast too. The
@@ -62,14 +57,17 @@ ranking of the pairs, not this contrast.
 
 In the plot, a hollow point marks a region in which one arm has no rows. The contrast there rests on other regions.
 
-BART pulls effects towards 0, most strongly where there is little data. An interval that contains 0 is therefore no
-evidence that the region does not differ from the average, or, with \code{center = FALSE}, that the treatment has no
-effect there.
+\strong{The averages are estimates, and strong changes often look too small.} BART pulls effects towards 0, most
+strongly where there is little data. A curve that looks flat, or an end that looks weak, is therefore no evidence
+that the effect is the same everywhere.
 
-\strong{Take care at the ends of a curve.} A strong change there probably looks too small, and its interval can miss the
-truth. We looked at the contrast of single rows in 300 simulated datasets with a U-shape and 400 or 1,000 patients.
-Closer than 1 standard deviation to the mean of the modifier, 95\% intervals contained the truth for 93\% to 97\% of the
-rows. Beyond 2 standard deviations, it was only 20\% to 66\%. We have not yet tested the averages of regions.
+\strong{Why there are no intervals.} We tested 95\% posterior intervals of these averages in 200 simulated datasets with
+1,000 patients, each with one and with two modifiers, and they were misleading. For a U-shape, they contained the
+true average in only 38\% to 52\% of the fits closer than 1 standard deviation to the mean of the modifier, in 82\% to
+90\% between 1 and 2, and in 27\% to 55\% beyond 2. For a threshold, it was 96\% to 99\% when the predictors were not
+correlated, and 77\% to 95\% with a correlation of 0.6. In the middle, the average of many rows has a narrow interval,
+so even a small error makes it miss. At the ends, the estimate is pulled towards 0 so strongly that even a wide
+interval misses. So do not compute such an interval from \code{\link[=contrast_treatment]{contrast_treatment()}} either.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
