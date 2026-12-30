@@ -281,6 +281,10 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   categories as one variable, so there is one score per pair, such as `site : x1`. Before version 0.3, and
 #'   with `categories = "separate"`, each category has its own score, such as `site.B : x1`. If a column of `data` is
 #'   called `site.B` too, the category is called `site[B]`.
+#' * With as many predictors as rows, or more, `bits` can miss even a strong interaction. We tried this with only four
+#'   simulated datasets of 100 rows and 150 predictors, and the real pair was not at the top in any of them. Without a
+#'   term outside `bart()` and with a numeric outcome, the prior for the noise then starts from the standard deviation of
+#'   the outcome, because the usual linear regression cannot estimate the noise.
 #' * Pairs with a categorical predictor that has more than two categories tend to rank too high, even without
 #'   an interaction. See [summary.bits_fit()].
 #' * A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.
@@ -378,7 +382,7 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
     # same chains, iterations and seed as the stan4bart call below
     bart_model <- dbarts::bart2(bart_formula, data = data, power = power, base = base, n.trees = n_trees,
                         n.chains = chains, n.threads = cores, n.burn = warmup, n.samples = draws,
-                        seed = seed, keepTrees = TRUE,
+                        seed = seed, keepTrees = TRUE, sigest = noise_estimate(data, formula[[2]], predictors),
                         keepTrainingFits = FALSE)  # the predictions are not used, and take much memory
   }
   else{
@@ -395,6 +399,18 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
   names(predictors) <- restore_names(names(predictors), simplified$original)
   colnames(kept$X) <- restore_names(colnames(kept$X), simplified$original)
   c(kept, list(predictors = predictors, info = describe_model(bart_model, user_formula, user_data)))
+}
+
+# The estimate of the noise that the prior of a dbarts model starts from. dbarts takes it from a linear regression, which
+# is what NA asks for. With about as many columns as rows, nothing is left over to estimate the noise, and dbarts stops.
+# Then use the standard deviation of the outcome, like the BART package. A yes/no model does not use it
+noise_estimate <- function(data, outcome, predictors) {
+  data <- data[stats::complete.cases(data[c(as.character(outcome), predictors)]), ]
+  y <- as.numeric(data[[as.character(outcome)]])
+  if (all(y %in% 0:1)) return(NA_real_)
+  X <- dbarts::makeModelMatrixFromDataFrame(data[predictors])
+  if (ncol(X) < nrow(X) - 1 || stats::lm.fit(cbind(1, X), y)$rank < nrow(X)) return(NA_real_)
+  stats::sd(y)
 }
 
 # Which columns of BART's table belong to which predictor: a list with one element per predictor, holding its column

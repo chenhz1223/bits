@@ -87,6 +87,32 @@ test_that("the outcome cannot also be a predictor", {
   expect_error(scores(`the outcome` ~ x1 + `the outcome`, d), "The outcome `the outcome` cannot", fixed = TRUE)
 })
 
+test_that("a model can have as many predictors as rows, or more", {
+  set.seed(1)
+  n <- 30
+  d <- as.data.frame(matrix(rnorm(n * 40), n))
+  d$y <- 10 * d$V1 + rnorm(n)
+  estimate <- function(predictors, data = d) noise_estimate(data, as.name("y"), predictors)
+  # with 28 predictors, one row is left to estimate the noise. dbarts then uses its own estimate, as before
+  expect_identical(estimate(paste0("V", 1:28)), NA_real_)
+  expect_equal(estimate(paste0("V", 1:29)), sd(d$y))
+  expect_equal(estimate(paste0("V", 1:40)), sd(d$y))
+  d$V1[1] <- NA  # this row is left out
+  expect_equal(estimate(paste0("V", 1:28), d), sd(d$y[-1]))
+  # many categories do not count twice, and a yes/no model needs no estimate
+  few <- data.frame(y = d$y[1:4], a = c("a", "b", "c", "c"), b = c("a", "b", "c", "c"), stringsAsFactors = TRUE)
+  expect_identical(estimate(c("a", "b"), few), NA_real_)
+  expect_identical(estimate(paste0("V", 1:40), transform(d, y = as.numeric(y > 0))), NA_real_)
+
+  skip_on_cran()
+  for (predictors in c(28, 29, 40)) {
+    d$V1[1] <- 0
+    formula <- reformulate(paste0("V", seq_len(predictors)), "y")
+    capture.output(r <- calc.interaction(formula, d, n_trees = 5, chains = 1, warmup = 20, draws = 20, cores = 1))
+    expect_equal(dim(r), c(20, choose(predictors, 2)))
+  }
+})
+
 test_that("a formula can have only one bart() term", {
   d <- sim_data()
   for (formula in list(y ~ bart(x1 + x2) + bart(x3 + y), y ~ bart(x1 + x2) + bart(x3 + y) + (1 | g),

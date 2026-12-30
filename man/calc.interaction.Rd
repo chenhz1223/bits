@@ -124,6 +124,10 @@ only one \code{bart()} term.
 categories as one variable, so there is one score per pair, such as \code{site : x1}. Before version 0.3, and
 with \code{categories = "separate"}, each category has its own score, such as \code{site.B : x1}. If a column of \code{data} is
 called \code{site.B} too, the category is called \code{site[B]}.
+\item With as many predictors as rows, or more, \code{bits} can miss even a strong interaction. We tried this with only four
+simulated datasets of 100 rows and 150 predictors, and the real pair was not at the top in any of them. Without a
+term outside \code{bart()} and with a numeric outcome, the prior for the noise then starts from the standard deviation of
+the outcome, because the usual linear regression cannot estimate the noise.
 \item Pairs with a categorical predictor that has more than two categories tend to rank too high, even without
 an interaction. See \code{\link[=summary.bits_fit]{summary.bits_fit()}}.
 \item A yes/no outcome must be coded 0 and 1. Its scores are on the probit scale.
