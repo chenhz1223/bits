@@ -1,11 +1,11 @@
 # Saves trees and their Python scores as test files, so the C++ code can be checked after Python is removed.
-# Run from the package folder: Rscript dev/save_python_scores.R
+# Run from the package folder: Rscript data-raw/save_python_scores.R
 # Needs the R packages pkgload and reticulate, and the Python packages shap, numpy, pandas and tqdm
 # Every case is simulated. x1 and x2 have their own effects, and x3 and x4 interact.
 if (!requireNamespace("pkgload", quietly = TRUE)) stop("Install pkgload first.")
 pkgload::load_all(".", quiet = TRUE)
 reticulate::py_require(c("shap", "numpy", "pandas", "tqdm"))
-bits_shap <- reticulate::import_from_path("bits_shap", path = "dev")
+bits_shap <- reticulate::import_from_path("bits_shap", path = "data-raw")
 
 make_data <- function(n, p = 4) {
   d <- as.data.frame(matrix(rnorm(n * p), n, dimnames = list(NULL, paste0("x", 1:p))))

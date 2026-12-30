@@ -2,7 +2,7 @@
 ^\.Rproj\.user$
 ^checks$
 ^\.venv$
-^dev$
+^data-raw$
 ^LICENSE\.md$
 ^simulation$
 ^\.simlib$
