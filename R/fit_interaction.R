@@ -91,7 +91,8 @@ fit_interaction <- function(formula, data, power = 2, base = 0.95, n_trees = 50,
     warning = function(w) warnings <<- c(warnings, conditionMessage(w)))  # keep a copy. The user still sees them
   predictors <- if (categories == "together") kept$predictors else separate_predictors(kept$X, kept$predictors)
   if (length(predictors) < 2) stop("Interactions need at least 2 predictors inside bart().", call. = FALSE)
-  pairs <- choose_pairs(predictors, kept$predictors, pairs_with)
+  variable <- if (categories == "together") names(predictors) else column_origin(kept$predictors)$variable
+  pairs <- choose_pairs(names(predictors), variable, pairs_with)
   scores <- score_pairs(kept$trees, kept$X, kept$scale, predictors, pairs = pairs)
   info <- c(kept$info, list(warnings = warnings, chains = length(kept$scale),
                             draws = nrow(scores) / length(kept$scale), rows = nrow(kept$X),

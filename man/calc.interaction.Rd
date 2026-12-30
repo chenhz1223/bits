@@ -101,6 +101,10 @@ get with all pairs. But all rankings are then among the scored pairs only. A pai
 strongest pair in the model, and its share of first places is at least as high as among all pairs. Some pair with the
 treatment ranks first even if nothing changes the effect of the treatment.
 
+With \code{categories = "separate"}, each arm of the treatment is paired with the other predictors, but not with another
+arm. A pair of two arms says nothing about what changes the effect of the treatment. To score such pairs too, leave
+out \code{pairs_with}.
+
 \strong{Reading the scores.}
 \itemize{
 \item A score is never negative, and noise makes it larger than 0 even when a pair does not

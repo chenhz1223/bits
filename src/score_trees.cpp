@@ -113,40 +113,47 @@ double pair_value(const Leaf& leaf, const std::vector<double>& passes, const std
   return 0.5 * leaf.value * joint * weighted;
 }
 
+// The number of a pair of predictors, counted from 0, in the order of pair_table() in R: first all pairs of the first
+// of the `p` predictors, then the other pairs of the second, and so on
+size_t pair_number(size_t a, size_t b, size_t p) {
+  if (a > b) std::swap(a, b);
+  return a * p - a * (a + 1) / 2 + b - a - 1;
+}
+
 // The signed values of one draw. A draw's trees combine only some of the pairs, so only those get a column of values.
 // The columns are used again for the next draw
 struct DrawValues {
   size_t rows, n_predictors;
-  std::vector<char> wanted;    // for each pair, whether to compute its values. Empty for all pairs
+  std::vector<size_t> chosen;  // the numbers of the pairs to compute, from low to high. Empty for all pairs
   std::vector<double> values;  // one value per row for each pair in `used`, in the same order
-  std::vector<size_t> used;    // the numbers of the pairs with values in this draw
-  std::vector<int> place;      // where each pair is in `used`, or -1 if it is not
+  std::vector<size_t> used;    // the results with values in this draw. There is one result per chosen pair
+  std::vector<int> place;      // where each result is in `used`, or -1 if it is not
 
-  DrawValues(size_t rows, size_t p, const std::vector<char>& wanted)
-      : rows(rows), n_predictors(p), wanted(wanted), place(p * (p - 1) / 2, -1) {}
+  DrawValues(size_t rows, size_t p, const std::vector<size_t>& chosen)
+      : rows(rows), n_predictors(p), chosen(chosen), place(chosen.empty() ? p * (p - 1) / 2 : chosen.size(), -1) {}
 
-  // The number of a pair, counted from 0, in the order of pair_table() in R: first all pairs of the first
-  // predictor, then the other pairs of the second, and so on
-  size_t pair_number(size_t a, size_t b) const {
-    if (a > b) std::swap(a, b);
-    return a * n_predictors - a * (a + 1) / 2 + b - a - 1;
+  // Which result belongs to predictors a and b, or -1 if the pair was not chosen. Searching the chosen pairs avoids a
+  // table of all pairs
+  long long result(size_t a, size_t b) const {
+    const size_t pair = pair_number(a, b, n_predictors);
+    if (chosen.empty()) return pair;
+    const auto found = std::lower_bound(chosen.begin(), chosen.end(), pair);
+    return found != chosen.end() && *found == pair ? found - chosen.begin() : -1;
   }
-  bool is_wanted(int a, int b) const { return wanted.empty() || wanted[pair_number(a, b)]; }
 
   void clear() {
     std::fill_n(values.begin(), rows * used.size(), 0.0);
-    for (size_t pair : used) place[pair] = -1;
+    for (size_t result : used) place[result] = -1;
     used.clear();
   }
-  // The values of predictors a and b. Asking for another pair can move them, so use the pointer first
-  double* column(int a, int b) {
-    const size_t pair = pair_number(a, b);
-    if (place[pair] < 0) {
-      place[pair] = used.size();
-      used.push_back(pair);
+  // The values of a result. Asking for another one can move them, so use the pointer first
+  double* column(size_t result) {
+    if (place[result] < 0) {
+      place[result] = used.size();
+      used.push_back(result);
       if (values.size() < rows * used.size()) values.resize(rows * used.size());  // new values are 0
     }
-    return &values[rows * place[pair]];
+    return &values[rows * place[result]];
   }
 };
 
@@ -158,10 +165,10 @@ void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, DrawValues& draw_v
   const int m = path.size();
   if (m < 2) return;  // one predictor cannot interact
   if (m > 31) Rcpp::stop("A path to a leaf uses more than 31 predictors.");
-  if (!draw_values.wanted.empty()) {  // skip leaves without a wanted pair
+  if (!draw_values.chosen.empty()) {  // skip leaves without a chosen pair
     bool found = false;
     for (int i = 0; i < m && !found; i++) {
-      for (int j = i + 1; j < m && !found; j++) found = draw_values.is_wanted(path[i].predictor, path[j].predictor);
+      for (int j = i + 1; j < m && !found; j++) found = draw_values.result(path[i].predictor, path[j].predictor) >= 0;
     }
     if (!found) return;
   }
@@ -183,7 +190,7 @@ void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, DrawValues& draw_v
     // volatile: the compiler must round and store the four values, and cannot move their calculation into the loop
     const volatile double stored[4] = {value_if(1, 1), value_if(1, 0), value_if(0, 1), value_if(0, 0)};
     const double both = stored[0], just_a = stored[1], just_b = stored[2], neither = stored[3];
-    double* values = draw_values.column(path[0].predictor, path[1].predictor);
+    double* values = draw_values.column(draw_values.result(path[0].predictor, path[1].predictor));
     for (size_t row = 0; row < rows; row++) {
       const bool passes_a = (x[row] > a.above) & (x[row] <= a.up_to);
       const bool passes_b = (y[row] > b.above) & (y[row] <= b.up_to);
@@ -218,8 +225,9 @@ void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, DrawValues& draw_v
 
   for (int i = 0; i < m; i++) {
     for (int j = i + 1; j < m; j++) {
-      if (!draw_values.is_wanted(path[i].predictor, path[j].predictor)) continue;
-      double* values = draw_values.column(path[i].predictor, path[j].predictor);
+      const long long result = draw_values.result(path[i].predictor, path[j].predictor);
+      if (result < 0) continue;
+      double* values = draw_values.column(result);
       if (!table.empty()) {
         for (size_t t = 0; t < n_patterns; t++) table[t] = value_of(t, i, j);
         for (size_t row = 0; row < rows; row++) values[row] += table[pattern[row]];
@@ -231,13 +239,13 @@ void add_leaf(const Leaf& leaf, const Rcpp::NumericMatrix& X, DrawValues& draw_v
 }
 
 // Adds up the signed values over the trees of each draw, and hands them to `use` one draw at a time.
-// `draw` counts from 1, and the nodes of each draw and each tree are next to each other. `wanted` says for
-// each pair whether to compute its values, and is empty for all pairs
+// `draw` counts from 1, and the nodes of each draw and each tree are next to each other. `chosen` has
+// the numbers of the pairs to compute, from low to high, and is empty for all pairs
 template <typename Use>
 void for_each_draw(const Rcpp::IntegerVector& draw, const Nodes& nodes, const Rcpp::NumericMatrix& X,
-                   size_t n_predictors, const std::vector<char>& wanted, Use use) {
+                   size_t n_predictors, const std::vector<size_t>& chosen, Use use) {
   const int n_nodes = draw.size();
-  DrawValues draw_values(X.nrow(), n_predictors, wanted);
+  DrawValues draw_values(X.nrow(), n_predictors, chosen);
   std::deque<Leaf> work(1);
 
   int node = 0;
@@ -267,28 +275,28 @@ void for_each_draw(const Rcpp::IntegerVector& draw, const Nodes& nodes, const Rc
   }
 }
 
-// The score of each wanted pair in every draw: a list with one vector of draws per wanted pair, in the order of
-// pair_table() in R. `wanted` has one value per pair, in the same order, or is empty for all pairs.
+// The score of each chosen pair in every draw: a list with one vector of draws per pair, in the order of
+// pair_table() in R. `chosen` has the rows of the pairs in that table, from low to high, or is empty for all pairs.
 // `predictor` gives the predictor of each column of X, counted from 1. The scores of each draw are multiplied by its
 // value in `scale`
 // [[Rcpp::export]]
 Rcpp::List score_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value,
                            Rcpp::NumericVector n, Rcpp::NumericMatrix X, Rcpp::IntegerVector predictor,
-                           int n_draws, Rcpp::NumericVector scale, Rcpp::LogicalVector wanted) {
+                           int n_draws, Rcpp::NumericVector scale, Rcpp::NumericVector chosen) {
   const size_t rows = X.nrow(), p = Rcpp::max(predictor);
   const Nodes nodes = {var.begin(), value.begin(), n.begin(), predictor.begin()};
-  const size_t n_pairs = p * (p - 1) / 2;
-  const std::vector<char> chosen(wanted.begin(), wanted.end());
-  Rcpp::List scores(chosen.empty() ? n_pairs : std::count(chosen.begin(), chosen.end(), 1));
-  std::vector<double*> columns(n_pairs, nullptr);
-  for (size_t pair = 0, k = 0; pair < n_pairs; pair++) {
-    if (!chosen.empty() && !chosen[pair]) continue;
+  std::vector<size_t> numbers;  // counted from 0
+  for (double row : chosen) numbers.push_back(static_cast<size_t>(row) - 1);
+  const size_t n_results = numbers.empty() ? p * (p - 1) / 2 : numbers.size();
+  Rcpp::List scores(n_results);
+  std::vector<double*> columns(n_results);
+  for (size_t k = 0; k < n_results; k++) {
     Rcpp::NumericVector column(n_draws);  // starts at 0
-    scores[k++] = column;
-    columns[pair] = column.begin();
+    scores[k] = column;
+    columns[k] = column.begin();
   }
 
-  for_each_draw(draw, nodes, X, p, chosen, [&](int d, const DrawValues& draw_values) {
+  for_each_draw(draw, nodes, X, p, numbers, [&](int d, const DrawValues& draw_values) {
     // take the absolute value and average over rows. Pairs that no tree combines keep the score 0
     for (size_t k = 0; k < draw_values.used.size(); k++) {
       const double* values = &draw_values.values[rows * k];
@@ -308,11 +316,10 @@ Rcpp::NumericMatrix pair_values_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVecto
                                     int n_draws, int first, int second) {
   const size_t rows = X.nrow(), p = Rcpp::max(predictor);
   const Nodes nodes = {var.begin(), value.begin(), n.begin(), predictor.begin()};
-  std::vector<char> wanted(p * (p - 1) / 2, 0);
-  wanted[DrawValues(rows, p, wanted).pair_number(first - 1, second - 1)] = 1;
+  const std::vector<size_t> chosen = {pair_number(first - 1, second - 1, p)};
   Rcpp::NumericMatrix values(rows, n_draws);  // starts at 0
 
-  for_each_draw(draw, nodes, X, p, wanted, [&](int d, const DrawValues& draw_values) {
+  for_each_draw(draw, nodes, X, p, chosen, [&](int d, const DrawValues& draw_values) {
     if (draw_values.used.empty()) return;  // no tree of this draw combines the pair
     for (size_t row = 0; row < rows; row++) values(row, d) = draw_values.values[row];
   });

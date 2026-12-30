@@ -128,20 +128,25 @@ check_input <- function(formula, data, uses_stan4bart, categories, pairs_with = 
     columns <- unlist(columns)
     categorical <- vapply(data[variable], function(x) is.factor(x) || is.character(x), NA)
     category <- ifelse(categorical, substring(columns, nchar(variable) + 2), NA)  # `site.A` without `site.`
-    check_names(separate_names(columns, variable, category))
+    check_names(separate_names(columns, variable, category), variable, pairs_with)
   } else {
-    check_names(scored)
+    check_names(scored, scored, pairs_with)
   }
 }
 
-# stop early if two predictors, or two pairs, would have the same name
-check_names <- function(names) {
+# stop early if two predictors, or two pairs, would have the same name, or if there is no pair to score.
+# `variable` and `pairs_with` are the same as in choose_pairs()
+check_names <- function(names, variable = names, pairs_with = NULL) {
   same <- unique(names[duplicated(names)])
   if (length(same) > 0) {
     stop("Several predictors would have the same name: ", paste(same, collapse = ", "), ". Rename a column of `data`.",
          call. = FALSE)
   }
-  pairs <- if (length(names) > 1) pair_table(names)$pair
+  if (length(names) < 2) return()
+  pairs <- choose_pairs(names, variable, pairs_with)$pair
+  if (length(pairs) == 0) {
+    stop("There is no pair to score. With `pairs_with`, the model needs another predictor.", call. = FALSE)
+  }
   same <- unique(pairs[duplicated(pairs)])
   if (length(same) > 0) {
     stop("Several pairs would have the same name: ", paste(same, collapse = ", "), ". Rename a column of `data`.",
@@ -255,6 +260,10 @@ outcome_scale <- function(bart_model, n_chains) {
 #' get with all pairs. But all rankings are then among the scored pairs only. A pair that ranks first may not be the
 #' strongest pair in the model, and its share of first places is at least as high as among all pairs. Some pair with the
 #' treatment ranks first even if nothing changes the effect of the treatment.
+#'
+#' With `categories = "separate"`, each arm of the treatment is paired with the other predictors, but not with another
+#' arm. A pair of two arms says nothing about what changes the effect of the treatment. To score such pairs too, leave
+#' out `pairs_with`.
 #'
 #' **Reading the scores.**
 #' * A score is never negative, and noise makes it larger than 0 even when a pair does not
@@ -470,8 +479,8 @@ keep_model <- function(bart_model) {
 score_pairs <- function(trees, X, scale, predictors, separator = " : ",
                         pairs = pair_table(names(predictors), separator)) {
   n <- length(predictors)
-  wanted <- if (nrow(pairs) < choose(n, 2)) seq_len(choose(n, 2)) %in% pair_number(pairs, n) else logical()
-  scores <- score_trees(trees, X, predictor_numbers(predictors), scale, wanted)
+  chosen <- if (nrow(pairs) < choose(n, 2)) pair_number(pairs, n) else numeric()
+  scores <- score_trees(trees, X, predictor_numbers(predictors), scale, chosen)
   names(scores) <- pairs$pair
   as.data.frame(scores, optional = TRUE)
 }
@@ -480,23 +489,30 @@ score_pairs <- function(trees, X, scale, predictors, separator = " : ",
 # of the two predictors. Use them to find a pair, because a name can itself contain " : "
 pair_table <- function(names, separator = " : ") {
   place <- which(lower.tri(diag(length(names))), arr.ind = TRUE)
-  first <- unname(place[, "row"])
-  second <- unname(place[, "col"])
+  name_pairs(names, unname(place[, "row"]), unname(place[, "col"]), separator)
+}
+
+name_pairs <- function(names, first, second, separator = " : ") {
+  separator <- rep(separator, length(first))  # so that no pairs give an empty table
   data.frame(pair = paste0(names[first], separator, names[second]), first = first, second = second)
 }
 
 # The row of each pair in pair_table() for `n` predictors
 pair_number <- function(pairs, n) (pairs$second - 1) * n - pairs$second * (pairs$second + 1) / 2 + pairs$first
 
-# The pairs that contain at least one of the variables in `pairs_with`, or all pairs if it is NULL. `variables` comes
-# from find_predictors()
-choose_pairs <- function(predictors, variables, pairs_with) {
-  pairs <- pair_table(names(predictors))
-  if (is.null(pairs_with)) return(pairs)
-  # with categories = "separate", a variable can have several predictors
-  columns <- unlist(lapply(variables[pairs_with], `[[`, "columns"))
-  chosen <- which(vapply(predictors, function(part) any(part$columns %in% columns), NA))
-  pairs <- pairs[pairs$first %in% chosen | pairs$second %in% chosen, ]
-  rownames(pairs) <- NULL
-  pairs
+# The pairs to score, as rows of pair_table() in the same order. `names` has the predictors, and `variable` the variable
+# of the data that each one comes from: with categories = "separate", a variable can have several predictors.
+# With `pairs_with`, these are the pairs of one of its variables with a different variable. They are made directly,
+# because the table of all pairs can be very large
+choose_pairs <- function(names, variable, pairs_with) {
+  if (is.null(pairs_with)) return(pair_table(names))
+  chosen <- which(variable %in% pairs_with)
+  one <- rep(chosen, each = length(names))
+  other <- rep(seq_along(names), length(chosen))
+  # a pair of two chosen predictors comes up twice, so keep it once
+  keep <- variable[one] != variable[other] & (!other %in% chosen | other > one)
+  first <- pmax(one, other)[keep]
+  second <- pmin(one, other)[keep]
+  o <- order(second, first)
+  name_pairs(names, first[o], second[o])
 }
