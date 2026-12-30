@@ -75,6 +75,12 @@ check_input <- function(formula, data, uses_stan4bart, categories, pairs_with = 
     stop("The outcome `", outcome, "` cannot also be a predictor. Remove it from the right-hand side of the formula.",
          call. = FALSE)
   }
+  if (length(offsets) > 0 && !uses_stan4bart) {
+    # the model would be fitted without it
+    yes_no <- all(stats::na.omit(data[[outcome]]) %in% 0:1)
+    stop("offset() only works in models with terms outside bart(), such as (1 | clinic). ",
+         if (yes_no) "Remove it from the formula." else "Subtract it from the outcome instead.", call. = FALSE)
+  }
   twice <- intersect(names(data)[duplicated(names(data))], c(outcome, scored, all.vars(formula)))
   if (length(twice) > 0) {
     stop("`data` has more than one column named: ", paste(twice, collapse = ", "), ". Rename them first.",

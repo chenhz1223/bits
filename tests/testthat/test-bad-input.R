@@ -173,3 +173,12 @@ test_that("a copy of the outcome under another name is rejected", {
   d$copy <- as.numeric(d$y)
   expect_error(check(y ~ x1 + copy, FALSE), "same values as the outcome: copy")
 })
+
+test_that("an offset stops in models that would ignore it", {
+  d <- sim_data()
+  for (formula in list(y ~ x1 + x2 + offset(5 * x3), y ~ bart(x1 + x2) + offset(x3))) {
+    expect_error(fit_interaction(formula, d), "Subtract it from the outcome")
+  }
+  d$y <- as.numeric(d$y > 0)
+  expect_error(calc.interaction(y ~ x1 + x2 + offset(x3), d), "Remove it from the formula")
+})
