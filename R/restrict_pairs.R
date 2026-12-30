@@ -28,7 +28,8 @@ restrict_pairs <- function(fit, pairs_with) {
   pairs_with <- unique(pairs_with)
   unknown <- setdiff(pairs_with, names(fit$info$variables))
   if (length(unknown)) {
-    stop("Unknown original variable(s): ", paste(unknown, collapse = ", "), ".", call. = FALSE)
+    stop("Unknown original variable(s): ", paste(unknown, collapse = ", "),
+         ". A predictor with only one value in the rows used is not in the fit.", call. = FALSE)
   }
   predictors <- names(fit$predictors)
   variable <- if (identical(fit$settings$categories, "separate")) {

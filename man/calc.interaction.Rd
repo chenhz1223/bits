@@ -54,12 +54,15 @@ are scored. By default, all pairs are scored. See "Scoring only some pairs" belo
 
 \item{k}{Optional positive, fixed BART leaf shrinkage parameter. Larger values shrink leaf means more.
 Leave this as \code{NULL} to use the backend prior. For numeric outcomes the usual default is 2.
-For binary outcomes a fixed value replaces the backend's prior on \code{k}.}
+For binary outcomes a fixed value replaces the backend's prior on \code{k}. We have not tested how \code{k} changes false
+findings, so do not choose it by looking at the ranking.}
 
 \item{adapt_delta}{Optional target acceptance probability strictly between 0 and 1 for the Stan
 sampler in \code{stan4bart}. A higher target can reduce divergences and increase runtime. Check
 \code{fit$info$divergent} and chain diagnostics after refitting. Leave this as \code{NULL} to use the
-backend default. Models fitted by \code{dbarts} have no Stan sampler.}
+backend default. In a small trial of 12 datasets with yes/no outcomes, the median number of divergent transitions
+fell from 113 of 4,000 draws to 19 with 0.95 and to 0 with 0.99. The fits took about 1.5 and 2.3 times as long.
+Models fitted by \code{dbarts} have no Stan sampler.}
 }
 \value{
 A data frame with one row per posterior draw (4000 by default) and one column per pair,
@@ -124,7 +127,7 @@ more than half of the draws in 2\% to 9\% of the datasets with about 20 events, 
 20\% or 50\% events or with 1,000 patients and 5\% events, and in 99\% to 100\% with 1,000 patients and 20\% or 50\%
 events.
 \item \code{stan4bart} often reports divergent transitions: at least one in 93\% to 100\% of these models with 5\% events, and
-still in 22\% to 68\% with 50\% events. The results above include them.
+still in 22\% to 68\% with 50\% events. The results above include them. A higher \code{adapt_delta} can reduce them.
 }
 
 \strong{Score.} For each draw, the signed SHAP interaction values of a pair are added over the trees.
@@ -141,6 +144,8 @@ treatment ranks first even if nothing changes the effect of the treatment.
 With \code{categories = "separate"}, each arm of the treatment is paired with the other predictors, but not with another
 arm. A pair of two arms says nothing about what changes the effect of the treatment. To score such pairs too, leave
 out \code{pairs_with}.
+
+If you already have a fit with all pairs, \code{\link[=restrict_pairs]{restrict_pairs()}} gives the same ranking without fitting again.
 
 \strong{Reading the scores.}
 \itemize{

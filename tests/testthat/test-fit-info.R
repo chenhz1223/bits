@@ -68,6 +68,7 @@ test_that("warnings are kept and still shown", {
   expect_equal(fit$info$warnings, "something odd")
   expect_output(print(fit), "Warnings during the fit: 1.", fixed = TRUE)
   expect_output(print(fit), "(divergent transitions) in 3 of 2 draws", fixed = TRUE)
+  expect_output(print(fit), "The default is 0.8, so try 0.95 or 0.99.", fixed = TRUE)
 })
 
 test_that("divergent transitions are counted over all chains", {

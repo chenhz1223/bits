@@ -222,11 +222,14 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   are scored. By default, all pairs are scored. See "Scoring only some pairs" below.
 #' @param k Optional positive, fixed BART leaf shrinkage parameter. Larger values shrink leaf means more.
 #'   Leave this as `NULL` to use the backend prior. For numeric outcomes the usual default is 2.
-#'   For binary outcomes a fixed value replaces the backend's prior on `k`.
+#'   For binary outcomes a fixed value replaces the backend's prior on `k`. We have not tested how `k` changes false
+#'   findings, so do not choose it by looking at the ranking.
 #' @param adapt_delta Optional target acceptance probability strictly between 0 and 1 for the Stan
 #'   sampler in `stan4bart`. A higher target can reduce divergences and increase runtime. Check
 #'   `fit$info$divergent` and chain diagnostics after refitting. Leave this as `NULL` to use the
-#'   backend default. Models fitted by `dbarts` have no Stan sampler.
+#'   backend default. In a small trial of 12 datasets with yes/no outcomes, the median number of divergent transitions
+#'   fell from 113 of 4,000 draws to 19 with 0.95 and to 0 with 0.99. The fits took about 1.5 and 2.3 times as long.
+#'   Models fitted by `dbarts` have no Stan sampler.
 #'
 #' @details
 #' **Model.** If the formula has a term outside `bart()`, the model is fitted with
@@ -277,7 +280,7 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   20% or 50% events or with 1,000 patients and 5% events, and in 99% to 100% with 1,000 patients and 20% or 50%
 #'   events.
 #' * `stan4bart` often reports divergent transitions: at least one in 93% to 100% of these models with 5% events, and
-#'   still in 22% to 68% with 50% events. The results above include them.
+#'   still in 22% to 68% with 50% events. The results above include them. A higher `adapt_delta` can reduce them.
 #'
 #' **Score.** For each draw, the signed SHAP interaction values of a pair are added over the trees.
 #' The score is the absolute value of that sum, averaged over the observations. Effects that cancel
@@ -293,6 +296,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #' With `categories = "separate"`, each arm of the treatment is paired with the other predictors, but not with another
 #' arm. A pair of two arms says nothing about what changes the effect of the treatment. To score such pairs too, leave
 #' out `pairs_with`.
+#'
+#' If you already have a fit with all pairs, [restrict_pairs()] gives the same ranking without fitting again.
 #'
 #' **Reading the scores.**
 #' * A score is never negative, and noise makes it larger than 0 even when a pair does not
@@ -413,11 +418,13 @@ fit_bart <- function(formula, data, power, base, n_trees, chains, warmup, draws,
     predictors <- names(separate_data(formula,data)[[2]])
     bart_formula <- reformulate(paste0("`", predictors, "`"), response = formula[[2]])
     # same chains, iterations and seed as the stan4bart call below
-    # bart2 inspects the call. Omitting k preserves its outcome-specific prior.
+    # bart2 inspects the call. Omitting k preserves its outcome-specific prior. The predictions of the training rows are
+    # not kept, because they are not used and take much memory
     bart_call <- quote(dbarts::bart2(bart_formula, data = data, power = power, base = base, n.trees = n_trees,
-                        n.chains = chains, n.threads = cores, n.burn = warmup, n.samples = draws,
-                        seed = seed, keepTrees = TRUE, sigest = noise_estimate(data, formula[[2]], predictors),
-                        keepTrainingFits = FALSE))
+                                     n.chains = chains, n.threads = cores, n.burn = warmup, n.samples = draws,
+                                     seed = seed, keepTrees = TRUE,
+                                     sigest = noise_estimate(data, formula[[2]], predictors),
+                                     keepTrainingFits = FALSE))
     if (!is.null(k)) bart_call$k <- as.double(k)
     bart_model <- eval(bart_call)
   }

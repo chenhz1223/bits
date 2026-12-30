@@ -67,7 +67,8 @@ info_lines <- function(info) {
     if (info$rows_left_out > 0) paste0("Rows left out because of missing values: ", info$rows_left_out, "."),
     if (isTRUE(info$divergent > 0)) {
       paste0("The sampler had problems (divergent transitions) in ", info$divergent, " of ", info$chains * info$draws,
-             " draws, so the terms outside bart() may be unreliable.")
+             " draws, so the terms outside bart() may be unreliable. A higher `adapt_delta` can reduce them. ",
+             "The default is 0.8, so try 0.95 or 0.99.")
     },
     if (length(info$warnings) > 0) paste0("Warnings during the fit: ", length(info$warnings),
                                           ". They are kept in `info$warnings`."))
