@@ -1,0 +1,161 @@
+---
+title: "How much does a result depend on the settings?"
+vignette: >
+  %\VignetteIndexEntry{How much does a result depend on the settings?}
+  %\VignetteEngine{knitr::knitr}
+  %\VignetteEncoding{UTF-8}
+---
+
+This guide checks one finding: "the effect of the treatment depends on age". It uses three fits of the same data that
+differ in one setting at a time. The data are simulated, so at the end we can compare the answer with the truth.
+
+The code is not run when the package is installed, because the fits take a few minutes. The output below comes from
+version 0.6.0. Models with groups can give slightly different numbers on another computer.
+
+## The data
+
+There are 600 patients in 20 clinics. The treatment is randomized, and its effect is lowest at age 60 and higher for
+younger and older patients. The other two predictors, `bmi` and `sex`, do nothing.
+
+```r
+library(bits)
+
+set.seed(1)
+n <- 600
+d <- data.frame(clinic = factor(rep(1:20, 30)), treatment = rbinom(n, 1, 0.5),
+                age = rnorm(n, 60, 10), bmi = rnorm(n, 27, 4),
+                sex = factor(sample(c("f", "m"), n, TRUE)))
+z <- (d$age - 60) / 10
+d$y <- 0.5 * d$treatment * z^2 + 0.5 * z + rnorm(20, 0, 0.5)[d$clinic] +
+  rnorm(20, 0, 0.3)[d$clinic] * d$treatment + rnorm(n)
+```
+
+## Decide first what you will compare
+
+Write down the main model and the changes before you look at any ranking. If you try many settings and report the one
+with the clearest result, the result looks stronger than it is. Change one setting at a time, and keep the data and the
+pairs that compete the same.
+
+```r
+model <- y ~ bart(treatment + age + bmi + sex) + (1 + treatment | clinic)
+
+fit <- fit_interaction(model, d)                   # the main model, with the default settings
+other_seed <- fit_interaction(model, d, seed = 7)  # the same model with other random numbers
+smaller_k <- fit_interaction(model, d, k = 1)      # trees that are pulled less towards 0
+```
+
+`(1 + treatment | clinic)` lets the treatment effect vary between clinics. The help page of `calc.interaction()`
+explains why this matters. With this formula, `stan4bart` warns that `treatment` appears in both parts of the model.
+The same help page says what that means: do not read the coefficients of either part on their own.
+
+## 1. Did the chains agree?
+
+Check this before you compare fits. Otherwise you cannot tell a change of the settings from noise of the sampler.
+
+```r
+diagnose_interactions(fit)
+plot(fit, type = "chains")
+```
+
+For `age : treatment`, the average score of the main model is between 0.13 and 0.14 in every chain, and the pair ranks
+first in practically every draw. `rhat` was 1.00 on one computer and 1.04 on another, where `ess_bulk` was only 88. So
+the leader is clear, but not the last digits of its score. No fit had divergent transitions (`fit$info$divergent`).
+Good diagnostics say that a new fit would give similar numbers. They do not say that the interaction is real, or that
+its size is right.
+
+## 2. Does the ranking stay the same?
+
+```r
+compare_rankings(fit, other_seed)
+compare_rankings(fit, smaller_k)
+```
+
+The second comparison prints:
+
+```
+Highest average score      age : treatment in both fits
+Largest change in `first`  0.000
+In the top 3 of both       3 pairs (3 in fit 1, 3 in fit 2)
+
+            pair rank1 rank2 mean1 mean2 first1 first2 change
+ age : treatment     1     1 0.131 0.147  1.000  1.000  0.000
+ sex : treatment     2     2 0.016 0.018  0.000  0.000  0.000
+       sex : age     3     3 0.013 0.011  0.000  0.000  0.000
+ bmi : treatment     4     4 0.011 0.008  0.000  0.000  0.000
+       bmi : age     5     5 0.009 0.006  0.000  0.000  0.000
+(1 more pair)
+
+The fits differ in `k` (default and 1). This can change the ranking too.
+With the same seed, this does not show whether the ranking repeats. Fit the same model to the same data
+with another seed.
+A repeatable ranking can still favor a pair that does not interact.
+```
+
+`age : treatment` leads in practically every draw of all three fits. This is an easy example. If the leader changes
+with the seed, the ranking is not settled, and there is no point in interpreting a change of `k`.
+
+A smaller `k` is a check, not a better model. In our simulations it made curves less flat, but it may also raise the
+number of false findings.
+
+## 3. How does the effect change with age, and on how much data does that rest?
+
+```r
+by_age <- contrast_by_region(fit, "treatment", "age", d, group = "clinic")
+by_age
+plot(by_age)
+```
+
+The table, without the notes printed around it:
+
+```
+     region rows_0 rows_1 groups groups_0 groups_1 groups_both contrast
+ up to 38.3      6      9     10        5        7           2    1.088
+ 38.3 to 49     36     44     20       16       18          14    0.613
+ 49 to 70.3    216    192     20       20       20          20   -0.338
+ 70.3 to 81     50     37     20       20       16          16    0.687
+   above 81      6      4      9        5        4           0    1.288
+```
+
+![Above, the average treatment contrast in five regions of age. It is lowest in the middle and
+highest at both ends. Below, the number of patients per arm, with only 6 and 9 patients in the youngest region
+and 6 and 4 in the oldest.](sensitivity-contrast.png)
+
+The contrast is the difference between treatment and no treatment in the trees, minus its average over all patients. It
+is lowest in the middle and higher on both sides. But the two outer regions have only 15 and 10 patients, and in the
+oldest one, no clinic has patients in both arms.
+
+There is no interval on purpose. In our simulations, 95% intervals of such averages contained the truth far too rarely
+when the effect had a U-shape, as it does here. See `?contrast_by_region`.
+
+## 4. What was the truth?
+
+With real data, you cannot do this step. Here, we know how age changes the effect, so we can average it over the same
+regions and center it in the same way. The last two columns show the estimates with the default `k` and with `k = 1`:
+
+| Age | Truth | Default | `k = 1` |
+|---|---|---|---|
+| up to 38.3 | 2.52 | 1.09 | 1.37 |
+| 38.3 to 49 | 0.61 | 0.61 | 0.62 |
+| 49 to 70.3 | -0.40 | -0.34 | -0.37 |
+| 70.3 to 81 | 0.54 | 0.69 | 0.76 |
+| above 81 | 2.82 | 1.29 | 1.62 |
+
+* **The form was right.** All three fits put `age : treatment` first, and both fits in the table have the lowest effect
+  in the middle.
+* **The size at the ends was wrong.** The default estimates are less than half of the truth. The comparisons in steps
+  1 and 2 gave no sign of this.
+* **`k = 1` came closer, but not close.** It still shows just over half of the truth at both ends.
+
+This is one dataset. For results from thousands of simulated datasets, see the help pages of `plot.bits_fit()`,
+`contrast_by_region()` and `calc.interaction()`.
+
+## What you can report
+
+* The main model and the other settings, chosen before you saw the results.
+* Whether the chains agreed, and the number of divergent transitions.
+* The leader and its share of first places in each fit, also if they differ.
+* The number of patients per arm in each region, next to the curve.
+* That the size at the ends of a curve is probably too small.
+
+A result that stays the same with every setting can still be wrong, because all the fits use the same data and the same
+kind of model. It is a reason to test the interaction in new data, not a replacement for that.

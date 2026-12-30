@@ -5,6 +5,7 @@
 * New function `contrast_by_region()`. It averages the treatment contrast over the rows in each region, and `plot()` shows it above the number of rows per arm. It gives no intervals, because in a simulation with 400 fits, 95% intervals of these averages contained the truth far too rarely for U-shapes. The help page has the numbers.
 * A formula with `offset()` but without groups or other terms outside `bart()` now stops with an error. The offset was ignored without a message, so the model was fitted as if it was not there. Models with groups do use the offset.
 * The help page of `calc.interaction()` says what a smaller `k` does. In 800 simulated datasets, `k = 1` made curves less flat than the default, but not enough, and seemed to raise false findings. So the default settings stay the same.
+* New guide `vignettes/sensitivity.Rmd`: how to check whether a result depends on the seed and on `k`, and how much data a curve rests on. In its simulated example, the ranking is right and stable, but the size at the ends of the curve is wrong.
 
 # bits 0.5.0
 

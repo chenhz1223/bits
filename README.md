@@ -110,6 +110,8 @@ The leader is the same. The order of the weak pairs below it changes, so do not 
 
 `keep_trees = FALSE` makes the fits much smaller in memory and when you save them. Fitting still needs the trees, so it does not take less memory. `plot(fit, type = "shape")` and `tree_summary()` need a fit with trees.
 
+The guide [How much does a result depend on the settings?](vignettes/sensitivity.Rmd) goes through these checks for a treatment effect that changes with age, and compares the result with the truth.
+
 ## Which pairs compete for first place?
 
 If the question concerns dose, you can use the fit from the first example to rank only pairs involving dose:
