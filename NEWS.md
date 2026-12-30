@@ -6,6 +6,7 @@
 * A formula with `offset()` but without groups or other terms outside `bart()` now stops with an error. The offset was ignored without a message, so the model was fitted as if it was not there. Models with groups do use the offset.
 * The help page of `calc.interaction()` says what a smaller `k` does. In 800 simulated datasets, `k = 1` made curves less flat than the default, but not enough, and seemed to raise false findings. So the default settings stay the same.
 * New guide `vignettes/sensitivity.Rmd`: how to check whether a result depends on the seed and on `k`, and how much data a curve rests on. In its simulated example, the ranking is right and stable, but the size at the ends of the curve is wrong.
+* New validation report, `simulation/validation_report.md`, with three new simulation studies: a smaller `k`, how much data a curve rests on, and two modifiers at once. The scripts and small result tables are in `simulation/reliability`. The README says to look at the top three pairs, because with two equally strong modifiers, the first place usually went to the same one.
 
 # bits 0.5.0
 
