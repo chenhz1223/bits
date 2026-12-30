@@ -65,7 +65,9 @@ nonlinear interaction, the R-hat that this function shows was above 1.01 for the
 default settings, and above 1.10 in 17\%.
 
 \strong{Agreement is not evidence for an interaction.} Chains can agree on a pair that does not interact, for example
-when predictors are correlated or have many categories. See \code{\link[=summary.bits_fit]{summary.bits_fit()}}.
+when predictors are correlated or have many categories. See \code{\link[=summary.bits_fit]{summary.bits_fit()}}. It also does not show that the size
+of a curve is right: longer chains lowered R-hat in our simulations, but the curves were hardly less flat. See
+\code{\link[=plot.bits_fit]{plot.bits_fit()}}.
 
 All pairs are used for the ranking, also those that are not shown.
 }

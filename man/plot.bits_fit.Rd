@@ -85,6 +85,13 @@ deviations from the mean of the characteristic, they contained the truth for 38\
 line, and for 22\% to 60\% with a U-shape. Closer than 1 standard deviation, it was 90\% to 94\% and 53\% to 74\%. The ends
 were not worse for effects that had leveled off or passed a threshold.
 
+\strong{Longer chains do not repair the curves.} We fitted 200 of these datasets again, 40 in each of 3 settings with a
+U-shape and 2 with a threshold, with chains 10 times as long (\code{warmup = 10000}, \code{draws = 10000}). The average size
+of the curve rose by 0.01 at most, and the share of points inside their interval by about 2 points at most. R-hat of
+the real pair was above 1.10 in up to 43\% of the datasets with the default settings, and in none with the longer
+chains. So a good R-hat does not mean that the size of a curve is right. 40 chains of the default length did not
+change the size either. The longer chains took about 8 times as long to run.
+
 Points are blue where the second predictor is low, gray near its median and orange where it is high. If
 the interaction is a product, \code{x3 * x4}, the points form a cross: the orange ones rise from left to right
 and the blue ones fall. Some shape can appear even when nothing interacts, so look at the ranking and the

@@ -32,7 +32,9 @@
 #' default settings, and above 1.10 in 17%.
 #'
 #' **Agreement is not evidence for an interaction.** Chains can agree on a pair that does not interact, for example
-#' when predictors are correlated or have many categories. See [summary.bits_fit()].
+#' when predictors are correlated or have many categories. See [summary.bits_fit()]. It also does not show that the size
+#' of a curve is right: longer chains lowered R-hat in our simulations, but the curves were hardly less flat. See
+#' [plot.bits_fit()].
 #'
 #' All pairs are used for the ranking, also those that are not shown.
 #'
