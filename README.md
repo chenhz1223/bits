@@ -110,6 +110,19 @@ The leader is the same. The order of the weak pairs below it changes, so do not 
 
 `keep_trees = FALSE` makes the fits much smaller in memory and when you save them. Fitting still needs the trees, so it does not take less memory. `plot(fit, type = "shape")` and `tree_summary()` need a fit with trees.
 
+## Which pairs compete for first place?
+
+If the question concerns dose, you can use the fit from the first example to rank only pairs involving dose:
+
+```r
+dose_fit <- restrict_pairs(fit, "dose")
+summary(dose_fit)
+```
+
+This reuses the original scores, even with `keep_trees = FALSE`. To score fewer pairs from the start,
+pass `pairs_with = "dose"` to `fit_interaction()`. Decide which pairs matter before looking at the scores.
+A pair can win more often simply because fewer pairs compete, even when nothing interacts.
+
 ## How the score works
 
 1. BART predicts the outcome as a sum of many small trees, and gives many posterior draws of that sum.
