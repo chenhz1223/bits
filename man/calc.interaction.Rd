@@ -114,7 +114,8 @@ first but showed the interaction as too small. See \code{\link[=plot.bits_fit]{p
 
 \strong{Limits.}
 \itemize{
-\item Only predictors inside \code{bart()} are scored. A predictor outside it enters as a straight line.
+\item Only predictors inside \code{bart()} are scored. A predictor outside it enters as a straight line. A formula can have
+only one \code{bart()} term.
 \item BART splits on one category of a categorical predictor at a time. By default, SHAP still treats all of its
 categories as one variable, so there is one score per pair, such as \code{site : x1}. Before version 0.3, and
 with \code{categories = "separate"}, each category has its own score, such as \code{site.B : x1}. If a column of \code{data} is

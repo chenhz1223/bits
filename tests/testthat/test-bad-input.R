@@ -87,6 +87,14 @@ test_that("the outcome cannot also be a predictor", {
   expect_error(scores(`the outcome` ~ x1 + `the outcome`, d), "The outcome `the outcome` cannot", fixed = TRUE)
 })
 
+test_that("a formula can have only one bart() term", {
+  d <- sim_data()
+  for (formula in list(y ~ bart(x1 + x2) + bart(x3 + y), y ~ bart(x1 + x2) + bart(x3 + y) + (1 | g),
+                       y ~ bart(x1 + x2) + bart(x3), y ~ x4 + bart(x1 + x2):bart(x3))) {
+    expect_error(scores(formula, d), "more than one bart() term", fixed = TRUE)
+  }
+})
+
 test_that("a formula that leaves the outcome out is not blocked", {
   d <- sim_data()
   check <- function(formula, groups) check_input(formula, d, uses_stan4bart = groups, categories = "together")

@@ -4,6 +4,7 @@
 * `fit_interaction()` and `calc.interaction()` have a new option `pairs_with`, such as `pairs_with = "treatment"`. Only the pairs with that predictor are then scored, which needs much less memory with many predictors. The model and the scores of these pairs stay the same, but rankings are then among these pairs only. The tables and plots say so.
 * `plot(fit, type = "chains")` shows the average score of the highest pairs in each chain, so you can see whether the chains agree.
 * With `categories = "separate"`, a category can again have the same name as a column. If `data` has a column `site.A` next to category `A` of `site`, the category is now called `site[A]`. Version 0.4.2 stopped with an error.
+* A formula with more than one `bart()` term, such as `y ~ bart(x1 + x2) + bart(x3)`, now stops with an error. Only the first term was checked, so the outcome could be a predictor in the second. The model put the predictors of all terms into the same trees, so `y ~ bart(x1 + x2 + x3)` is the same model.
 * `compare_rankings()` stops if a predictor has the same name in both fits but stands for something else, such as a category in one and a column of the data in the other.
 
 # bits 0.4.2

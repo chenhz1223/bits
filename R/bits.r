@@ -16,15 +16,11 @@ separate_data <- function(formula, data) {
   return(list(dependent_matrix, independent_matrix))
 }
 
-# the bart(...) part of a formula, or NULL if there is none
+# a list of all bart(...) parts of a formula
 find_bart <- function(expr) {
-  if (!is.call(expr)) return(NULL)
-  if (identical(expr[[1]], as.name("bart"))) return(expr)
-  for (part in as.list(expr)[-1]) {
-    found <- find_bart(part)
-    if (!is.null(found)) return(found)
-  }
-  NULL
+  if (!is.call(expr)) return(list())
+  if (identical(expr[[1]], as.name("bart"))) return(list(expr))
+  unlist(lapply(as.list(expr)[-1], find_bart), recursive = FALSE)
 }
 
 # R's random number state, or NULL if nothing random has run yet in this session
@@ -52,7 +48,12 @@ check_input <- function(formula, data, uses_stan4bart, categories, pairs_with = 
   # the predictors to score: those inside bart(), or all of them if there is no bart()
   scored <- formula
   in_bart <- find_bart(formula[[3]])
-  if (!is.null(in_bart)) scored[[3]] <- in_bart[[2]]
+  if (length(in_bart) > 1) {
+    # the models would put the predictors of all of them into the same trees
+    stop("The formula has more than one bart() term. Put all predictors into one, such as bart(x1 + x2 + x3).",
+         call. = FALSE)
+  }
+  if (length(in_bart) == 1) scored[[3]] <- in_bart[[1]][[2]]
   scored <- attr(terms(scored, data = data), "term.labels")
   scored <- gsub("`", "", scored[!grepl("|", scored, fixed = TRUE)])
   unknown <- setdiff(scored, names(data))
@@ -265,7 +266,8 @@ outcome_scale <- function(bart_model, n_chains) {
 #'   first but showed the interaction as too small. See [plot.bits_fit()].
 #'
 #' **Limits.**
-#' * Only predictors inside `bart()` are scored. A predictor outside it enters as a straight line.
+#' * Only predictors inside `bart()` are scored. A predictor outside it enters as a straight line. A formula can have
+#'   only one `bart()` term.
 #' * BART splits on one category of a categorical predictor at a time. By default, SHAP still treats all of its
 #'   categories as one variable, so there is one score per pair, such as `site : x1`. Before version 0.3, and
 #'   with `categories = "separate"`, each category has its own score, such as `site.B : x1`. If a column of `data` is
