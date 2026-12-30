@@ -10,6 +10,24 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// contrast_cpp
+Rcpp::NumericMatrix contrast_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector tree, Rcpp::IntegerVector var, Rcpp::NumericVector value, Rcpp::NumericMatrix X, int treatment, Rcpp::NumericVector scale, bool center);
+RcppExport SEXP _bits_contrast_cpp(SEXP drawSEXP, SEXP treeSEXP, SEXP varSEXP, SEXP valueSEXP, SEXP XSEXP, SEXP treatmentSEXP, SEXP scaleSEXP, SEXP centerSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type draw(drawSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type tree(treeSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type var(varSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type value(valueSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type X(XSEXP);
+    Rcpp::traits::input_parameter< int >::type treatment(treatmentSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type scale(scaleSEXP);
+    Rcpp::traits::input_parameter< bool >::type center(centerSEXP);
+    rcpp_result_gen = Rcpp::wrap(contrast_cpp(draw, tree, var, value, X, treatment, scale, center));
+    return rcpp_result_gen;
+END_RCPP
+}
 // score_trees_cpp
 Rcpp::List score_trees_cpp(Rcpp::IntegerVector draw, Rcpp::IntegerVector var, Rcpp::NumericVector value, Rcpp::NumericVector n, Rcpp::NumericMatrix X, Rcpp::IntegerVector predictor, int n_draws, Rcpp::NumericVector scale, Rcpp::NumericVector chosen);
 RcppExport SEXP _bits_score_trees_cpp(SEXP drawSEXP, SEXP varSEXP, SEXP valueSEXP, SEXP nSEXP, SEXP XSEXP, SEXP predictorSEXP, SEXP n_drawsSEXP, SEXP scaleSEXP, SEXP chosenSEXP) {
@@ -65,6 +83,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_bits_contrast_cpp", (DL_FUNC) &_bits_contrast_cpp, 8},
     {"_bits_score_trees_cpp", (DL_FUNC) &_bits_score_trees_cpp, 9},
     {"_bits_pair_values_cpp", (DL_FUNC) &_bits_pair_values_cpp, 9},
     {"_bits_describe_trees_cpp", (DL_FUNC) &_bits_describe_trees_cpp, 5},
