@@ -4,7 +4,7 @@
 
 It supports grouped data, such as patients within clinics, through a random effect for the group.
 
-**Status:** version 0.4.2. Functions may still change.
+**Status:** version 0.5.0. Functions may still change.
 
 ## Installation
 
@@ -85,7 +85,7 @@ compare_pairs(fit1, c("x3", "x4"), c("x1", "x2"))
 compare_rankings(fit1, fit2)
 ```
 
-1. **Do the chains agree?** `diagnose_interactions()` compares the chains within one fit. For `x4 : x3`, the average score is between 0.37 and 0.38 in every chain, and the pair ranks first in every draw. But `rhat` is 1.14 and `ess_bulk` is only 19, which means that the chains move slowly. So the leader is clear, while the last digits of its score are not. With chains 5 times as long, `rhat` was still 1.06. If your chains disagree about the ranking, use longer chains. `?summary.bits_fit` explains when to use more chains instead.
+1. **Do the chains agree?** `diagnose_interactions()` compares the chains within one fit, and `plot(fit1, type = "chains")` draws them. For `x4 : x3`, the average score is between 0.37 and 0.38 in every chain, and the pair ranks first in every draw. But `rhat` is 1.14 and `ess_bulk` is only 19, which means that the chains move slowly. So the leader is clear, while the last digits of its score are not. With chains 5 times as long, `rhat` was still 1.06. If your chains disagree about the ranking, use longer chains. `?summary.bits_fit` explains when to use more chains instead.
 2. **Is one pair clearly ahead of another?** `compare_pairs()` takes the difference within each draw. Choose the two pairs before you look at the scores. Here `x4 : x3` scores higher than `x2 : x1` in every draw, by 0.36 on average.
 3. **Does another seed give the same ranking?** `compare_rankings()` shows the leader and the first-place shares of both fits:
 

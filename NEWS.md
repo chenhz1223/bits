@@ -1,4 +1,6 @@
-# bits (development version)
+# bits 0.5.0
+
+This version helps with many predictors, and with questions about what changes a treatment effect. The default settings have not changed, and models that ran before give the same scores, apart from the small differences between runs that models with groups can have. Only a formula with more than one `bart()` term now stops.
 
 * Fits with many predictors need much less memory and time. The scores, rankings and shares have not changed. With 100 predictors, 1,000 rows and 4,000 draws, scoring needed 207 MB of extra memory instead of 737 MB in our test, and `summary()` 272 MB instead of 1,785 MB. `compare_rankings()` finds the places of the average scores much faster.
 * `fit_interaction()` and `calc.interaction()` have a new option `pairs_with`, such as `pairs_with = "treatment"`. Only the pairs with that predictor are then scored, which needs much less memory with many predictors. The model and the scores of these pairs stay the same, but rankings are then among these pairs only. The tables and plots say so. With `categories = "separate"`, two categories of the same variable, such as two arms of a treatment, are then not scored as a pair.
