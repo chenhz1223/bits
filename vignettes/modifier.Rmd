@@ -1,0 +1,132 @@
+---
+title: "How does a treatment effect change with one characteristic?"
+vignette: >
+  %\VignetteIndexEntry{How does a treatment effect change with one characteristic?}
+  %\VignetteEngine{knitr::knitr}
+  %\VignetteEncoding{UTF-8}
+---
+
+This guide uses `discover_modifier()` for two simulated trials. In the first, the treatment effect changes smoothly
+with age, and the result is useful. In the second, the effect jumps at age 65, and the curve is misleading. With real
+data, you would not know which of the two you have.
+
+The code is not run when the package is installed. The output below comes from the development version of 0.7. Models
+with groups can give slightly different numbers on another computer.
+
+## The data
+
+Both trials have 1,000 patients in 20 clinics, with the treatment randomized. Only age changes the effect. `bmi` and
+`sex` do nothing. The two trials differ in the line that starts with `effect`, and have the same noise.
+
+```r
+library(bits)
+
+set.seed(1)
+n <- 1000
+d <- data.frame(clinic = factor(rep(1:20, 50)), treatment = rbinom(n, 1, 0.5),
+                age = rnorm(n, 60, 10), bmi = rnorm(n, 27, 4),
+                sex = factor(sample(c("f", "m"), n, TRUE)))
+z <- (d$age - 60) / 10
+effect <- 0.5 * z^2                  # the smooth trial
+# effect <- ifelse(d$age > 65, 1, 0) # the trial with a jump
+d$y <- d$treatment * effect + 0.5 * z + rnorm(20, 0, 0.5)[d$clinic] +
+  rnorm(20, 0, 0.3)[d$clinic] * d$treatment + rnorm(n)
+```
+
+## Decide first
+
+Before you fit anything, write down the candidates, how the data are split, the seeds and the settings. Trying several
+splits and keeping the clearest result makes chance findings look real.
+
+`split` has no default, because it decides what the result means:
+
+* `"clinic"`: some clinics choose the characteristic, the others estimate the curve. Only this split can give
+  intervals.
+* `"patient"`: other patients, but the same clinics, choose it. The result is exploratory.
+* `"none"`: the same data do both. The result is exploratory, and changes that are not real can look clear.
+
+A split has a price: with fewer patients, `bits` finds the right characteristic less often. `?discover_modifier` shows
+how often this happened in our simulation.
+
+## The smooth trial
+
+```r
+result <- discover_modifier(y ~ bart(treatment + age + bmi + sex) + (1 + treatment | clinic), d,
+                            treatment = "treatment", candidates = c("age", "bmi"),
+                            group = "clinic", split = "clinic", interval = "regional")
+result
+plot(result)
+```
+
+`bits` chose age in 10 clinics. A linear mixed model then estimated the curve in the 500 patients of the other 10:
+
+```
+Change of the effect in each region, compared with the average effect of 0.475:
+       region rows_0 rows_1  change  lower  upper
+   up to 39.4      7      6  1.5435  0.525  2.562
+ 39.4 to 49.7     39     26  0.0803 -0.273  0.433
+ 49.7 to 70.3    180    165 -0.2819 -0.392 -0.172
+ 70.3 to 80.6     47     18  0.7337  0.371  1.097
+   above 80.6      6      6  2.0222  1.070  2.975
+```
+
+Read it like this:
+
+1. **How much data is there?** The outer regions have only 13 and 12 patients, so their intervals are wide.
+2. **What changes?** `change` is compared with the average effect. So -0.28 does not mean that the treatment does
+   harm. It means that the effect in this region is 0.28 lower than the average.
+3. **What is an interval about?** It is about the average of a region, not about a single patient.
+
+Because the data are simulated, we can compare the estimates with the truth for the same patients:
+
+| Age | Truth | Estimate | Interval |
+|---|---|---|---|
+| up to 39.4 | 2.62 | 1.54 | 0.52 to 2.56 |
+| 39.4 to 49.7 | 0.46 | 0.08 | -0.27 to 0.43 |
+| 49.7 to 70.3 | -0.36 | -0.28 | -0.39 to -0.17 |
+| 70.3 to 80.6 | 0.55 | 0.73 | 0.37 to 1.10 |
+| above 80.6 | 2.04 | 2.02 | 1.07 to 2.97 |
+
+The U-shape is right. But two of the five intervals just miss the truth. We chose the seed before we saw the result
+and did not look for a nicer one. In our simulation, 91% to 98% of such intervals contained the truth on average over
+the regions, depending on the setting. The intervals come from the same curve. So if one misses, its neighbor misses
+more often too.
+
+## The trial with a jump
+
+The same code, with an effect of 0 up to age 65 and of 1 above:
+
+| Age | Truth | Estimate | Interval |
+|---|---|---|---|
+| up to 39.4 | -0.33 | -1.48 | -2.51 to -0.46 |
+| 39.4 to 49.7 | -0.33 | -0.67 | -1.03 to -0.32 |
+| 49.7 to 70.3 | -0.08 | -0.02 | -0.13 to 0.09 |
+| 70.3 to 80.6 | 0.67 | 0.97 | 0.60 to 1.33 |
+| above 80.6 | 0.67 | 0.61 | -0.34 to 1.57 |
+
+Again, `bits` chose age. The noise is the same as before, so the first interval misses again, and the second only just
+contains the truth. The larger problem is the curve itself:
+
+![Two panels with the estimated curve, the true curve and the intervals of five regions. In the smooth trial, both
+curves are U-shaped, and the estimate is too low for young patients. In the trial with a jump, the truth is a step at
+age 65, while the estimate rises gradually and is far too low for young patients.](modifier-truth.png)
+
+* The curve rises gradually from age 58 to 74 and shows no sign of a jump.
+* At age 65, just below the jump, it says that the effect is 0.39 above the average. In truth, it is 0.33 below.
+* The region from 49.7 to 70.3 contains the jump. Its average is right, but describes neither the patients below 65
+  nor those above.
+
+In our simulation, intervals for single points close to a jump contained the truth in only 6% to 70% of cases. This is
+why `bits` gives intervals for regions only. **Do not read a cutoff for treatment from the curve.** If you expect a
+jump at a certain age, such as a limit in a guideline, choose `breaks` there before you see the data.
+
+## What you can report
+
+* The candidates, the split, both seeds, `df` and `breaks`, all fixed before the first fit.
+* How many patients and clinics chose the characteristic, and how many estimated the curve.
+* The ranking of the candidates. One of them ranks first even if nothing changes the effect.
+* The number of patients per arm in each region, next to the estimates.
+* That the model lets only one characteristic change the effect. If another one does too, the curve can show a mix.
+
+Clinics of the same study are not a new study. A result from `split = "clinic"` is a good reason to test one
+characteristic in new data, and not a replacement for that.

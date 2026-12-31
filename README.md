@@ -127,6 +127,17 @@ plot(by_age)
 
 These are estimates without intervals, and strong changes often look too small. They are effects of the treatment only if the design of the study supports that. The guide above has a full example.
 
+`discover_modifier()` goes one step further, for a numeric outcome and one row per patient. Some clinics choose the characteristic, and a linear mixed model with a smooth curve estimates the change in the others:
+
+```r
+result <- discover_modifier(y ~ bart(treatment + age + bmi) + (1 + treatment | clinic), d, "treatment",
+                            candidates = c("age", "bmi"), group = "clinic", split = "clinic", interval = "regional")
+result
+plot(result)
+```
+
+We compared this curve with that of the trees in a simulation, with a known characteristic and all 20 clinics. For U-shaped changes, its error was 33% to 64% smaller. For sudden jumps, it was 7% to 98% larger, and when nothing changed the effect, 77% to 167% larger. After a split by clinic, the curve is less precise, because it uses only some of the clinics. `interval = "regional"` adds 95% confidence intervals for the average change in each region. On average over the regions, 91% to 98% of them contained the truth, depending on the setting. `refit_modifier()` estimates the same curve for a fit that you already have, always without intervals. The guide [How does a treatment effect change with one characteristic?](vignettes/modifier.Rmd) shows an example in which the curve is useful and one in which it is misleading.
+
 ## Which pairs compete for first place?
 
 If the question concerns dose, you can use the fit from the first example to rank only pairs involving dose:
@@ -155,6 +166,8 @@ See `?calc.interaction` for the details.
 - **A pair can come first without an interaction.** A draw with a positive score has at least one leader, even if nothing interacts. Positive ties share first place. An all-zero draw has no leader. With the interaction removed from the example above, the highest pair scored 0.020. Look at how far a pair stands out, not only at its rank. `bits` does not give a cutoff or a significance test.
 - **It finds interactions better than it measures them.** We simulated 6,400 datasets with a randomized treatment and one patient characteristic that changes its effect. With 1,000 patients, the real pair had the highest average score in 85.5% to 100% of the datasets. With 400 patients, it was 90.5% to 100% for a strong interaction and 39% to 84.5% for a weak one. But the typical estimated curve was too flat in every setting, most of all for U-shaped effects. In 5 of these settings, chains 10 times as long hardly changed that: see `?plot.bits_fit`.
 - **The first place can hide a second modifier.** In 200 simulated datasets with two equally strong patient characteristics that changed the treatment effect, both were among the top three pairs in 92% to 93%. But the U-shaped one came first in only 7% to 9%, and the threshold in 91% to 92%. So look at the top three pairs.
+- **A split finds less, and using the same data twice finds too much.** With 400 patients and a strong U-shape, `bits` chose the right one of eight characteristics in 93% to 95% of the datasets with all data, but in only 63% to 72% with half of the clinics. Without any modifier, a test of the curve gave p < 0.05 in 17% to 23% of the datasets if the same data chose the characteristic. With other clinics for the curve, it was 5% to 7%.
+- **The smooth curve hides jumps.** `discover_modifier()` and `refit_modifier()` turn a threshold into a slope. Do not read a cutoff for treatment from it.
 - **Finding out why clinics differ takes many clinics.** With `(1 + treatment | clinic)`, a clinic characteristic that really changed the treatment effect was in the highest pair in at least 80% of the simulated datasets only with 40 clinics, or with 20 clinics of about 50 patients. With `(1 | clinic)` and about 50 patients per clinic, some pair ranked first in more than half of the draws in 13.5% to 81.5% of the datasets, although no clinic characteristic mattered.
 - **Several rows per patient need a patient term.** In 400 simulated datasets with a numeric outcome, 4 visits per patient, a treatment randomized between patients and no interaction, some pair ranked first in more than half of the draws in 26% without `(1 | patient)`, and in 5% with it. With the term, a patient characteristic that changed the treatment effect was in the highest pair in 93% to 98% of the datasets with 250 patients, but only in 42% to 75% with 100 patients.
 - **Yes/no outcomes need enough events.** With 20 clinics, a randomized treatment and a strong interaction, the real pair had the highest average score in 88% to 100% of the simulated datasets with about 50 events or more, but only in 66% to 67% with about 20 events.
