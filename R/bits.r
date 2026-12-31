@@ -31,8 +31,9 @@ restore_random_state <- function(state) {
   else if (!is.null(random_state())) rm(".Random.seed", envir = globalenv())
 }
 
-# The column that each term of a formula stands for. R writes the column `x 3` with backticks, and a column whose name has a
-# backtick or a backslash with an extra backslash. Other terms, such as x1:x2, are not columns and stay as they are
+# The column that each term of a formula stands for. R writes the column `x 3` with backticks, and a column whose name
+# has a backtick or a backslash with an extra backslash. Other terms, such as x1:x2, are not columns and stay the
+# same
 column_names <- function(terms) {
   vapply(terms, function(term) {
     column <- str2lang(term)
@@ -155,11 +156,12 @@ check_input <- function(formula, data, uses_stan4bart, categories, pairs_with = 
 }
 
 # Is `x` the outcome `y` under another name? Gives "copy", "maybe" or "no".
-# "copy": the values are the same, or y = a + b * x in every row, such as for a weight in kg and in pounds. This also covers
-#   numbers stored as text. The largest difference allowed is 1e-8 of the range of y.
+# "copy": the values are the same, or y = a + b * x in every row, such as for a weight in kg and in pounds. This
+#   also covers numbers stored as text. The largest difference allowed is 1e-8 of the range of y.
 # "maybe": each value of `x` belongs to one value of `y` and the other way round, but this could be chance or a real
-#   effect. That is so if one of them has only two values, such as "yes" and 1, if there are fewer than 10 rows, or if `x`
-#   has names instead of numbers. Text with a different value in each row, such as a patient number, does not count.
+#   effect. That is so if one of them has only two values, such as "yes" and 1, if there are fewer than 10 rows, or if
+#   `x` has names instead of numbers. Text with a different value in each row, such as a patient number, does not
+#   count.
 # A copy that was rounded is not found
 matches_outcome <- function(x, y) {
   y <- as.numeric(y)

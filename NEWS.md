@@ -2,6 +2,10 @@
 
 * The simulation studies and the validation report have moved to their own repository, [bits-simulations](https://github.com/chenhz1223/bits-simulations). The folder `simulation/`, which the news of older versions mentions, is still in the releases up to 0.6.0.
 * The early Python experiments with other models, and two unfinished R scripts, have moved there too. They were not part of any release.
+* New function `discover_modifier()`. It splits a study by clinic or by patient, lets one part choose the characteristic that seems to change the treatment effect, and estimates the change with the other part. If no characteristic leads, there is no curve.
+* New function `refit_modifier()`. It estimates the change of the treatment effect with one characteristic of an existing fit, with a linear mixed model instead of the trees. The same data are used twice, so the result is always labelled exploratory.
+* Both functions need a numeric outcome, a 0/1 treatment that varies within clinics, and one row per patient. With a split by clinic, `interval = "regional"` adds 95% confidence intervals for the average change in each region. In a simulation, 91% to 98% of them contained the truth on average over the regions, after `bits` had chosen the characteristic. Points of the curve get no intervals, because these were wrong near jumps.
+* New guide `vignettes/modifier.Rmd`: how to use `discover_modifier()`, with one simulated trial in which the curve is useful and one in which it is misleading.
 * The check for copies of the outcome among the predictors now also finds copies in other units, such as `2.2 * y - 5`, and numbers stored as text. These stop with an error, as exact copies already did. If a predictor matches the outcome one to one but this could also be chance or a very strong effect, such as "yes" and "no" for 1 and 0, there is a warning. A rounded copy is not found.
 * Column names that contain a backtick or a backslash now work in formulas. Before, they stopped with an error.
 

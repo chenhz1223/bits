@@ -56,6 +56,11 @@ treatment_support <- function(fit, treatment, modifier, data, breaks = NULL, pat
   if (!is.null(group)) check_one_name(group, names(data), "group", "the columns of `data`")
 
   data <- rows_of_fit(fit, data)
+  structure(count_support(data, treatment, modifier, breaks, patient, group), values_checked = !is.null(fit$X))
+}
+
+# The counts of treatment_support() for the rows of `data`
+count_support <- function(data, treatment, modifier, breaks = NULL, patient = NULL, group = NULL) {
   arm <- data[[treatment]]
   if (!(is.numeric(arm) || is.logical(arm)) || !setequal(arm, c(0, 1))) {
     stop("`treatment` must be a 0/1 predictor with both arms in the rows used.", call. = FALSE)
@@ -92,7 +97,7 @@ treatment_support <- function(fit, treatment, modifier, data, breaks = NULL, pat
   }
   by_group <- !is.null(group) && all(tapply(arm, as.character(data[[group]]), function(x) length(unique(x))) == 1)
   structure(result, class = c("bits_support", "data.frame"), treatment = treatment, modifier = modifier,
-            by_group = by_group, values_checked = !is.null(fit$X))
+            by_group = by_group)
 }
 
 check_one_name <- function(x, allowed, argument, where) {

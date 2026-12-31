@@ -1,0 +1,233 @@
+#' Find a characteristic that changes the treatment effect, and estimate the change with other patients
+#'
+#' Splits the data once. The first part chooses one characteristic with [fit_interaction()], and the second part
+#' estimates how the treatment effect changes with it, with the mixed model of [refit_modifier()]. So the curve is not
+#' estimated from the same outcomes that chose the characteristic.
+#'
+#' @inheritParams refit_modifier
+#' @param formula The formula of the first model, with one `bart()` term and `(1 + treatment | clinic)`, such as
+#'   `y ~ bart(treatment + age + bmi) + (1 + treatment | clinic)`.
+#' @param data A data frame with one row per patient. Rows with missing values in the columns used are left out before
+#'   the split.
+#' @param candidates The names of the characteristics that can be chosen. They must be numeric, belong to the patients
+#'   and not to the clinics, be measured before the treatment, and be in `bart()`. If many patients share one value,
+#'   such as 0 pack-years, a curve may not be possible. Then the function stops before it fits a model.
+#' @param split What is split:
+#'   * `"clinic"`: half of the groups choose, and the others estimate. The two parts share no group.
+#'   * `"patient"`: half of the patients choose, and the others estimate. Both parts contain the same groups, so the
+#'     result is still exploratory.
+#'   * `"none"`: all patients are used for both. The result is exploratory, as with [refit_modifier()].
+#'
+#'   There is no default, because the choice decides what the result means.
+#' @param proportion The share of the groups or patients that choose. The others estimate.
+#' @param split_seed,fit_seed Whole numbers that fix the split and the first model. Choose them once. Do not try several
+#'   and keep the nicest result.
+#' @param interval `"none"`, or `"regional"` for 95% confidence intervals of the average change in each region. These
+#'   need `split = "clinic"` and at least 10 groups with both arms in the part that estimates, because fewer were not
+#'   tested. There are never intervals for single points of the curve.
+#' @param ... Other settings of [fit_interaction()], such as `n_trees` or `cores`.
+#'
+#' @details
+#' **What happens.**
+#' 1. Rows with missing values are left out, and the data are split. The outcome is not used for this.
+#' 2. The first model is fitted to the first part. The candidate with the highest average interaction score with the
+#'    treatment is chosen.
+#' 3. The second model is fitted once to the second part. `df`, `breaks` and `adjust` are fixed before.
+#'
+#' The first model gives a warning that the treatment is in two parts of the model, and `summary()` repeats it. This is
+#' expected with this formula, see [calc.interaction()].
+#'
+#' If no candidate has a score above 0, or two share the highest score, there is no curve, and `status` says why. The
+#' function never tries the second candidate instead.
+#'
+#' **One candidate almost always ranks first, even if nothing changes the treatment effect.** Being chosen is no
+#' evidence by itself. Look at the curve and at how much data it rests on.
+#'
+#' **The price of a split.** Each part has only some of the patients, so the right characteristic is missed more often,
+#' and the curve is less precise. With `split = "clinic"`, each part also has only some of the clinics. An independent
+#' curve from other clinics of the same study does not show that the result holds in another study.
+#'
+#' We tried all three ways on the same simulated datasets, with 20 clinics and eight candidates. The right one was
+#' chosen in this share of the datasets, for a U-shape and without or with correlated predictors:
+#'
+#' | Change of the effect | Patients | `"none"` | `"patient"` | `"clinic"` |
+#' |---|---|---|---|---|
+#' | Weak | 400 | 56%, 60% | 41%, 40% | 31%, 33% |
+#' | Strong | 400 | 93%, 95% | 68%, 67% | 63%, 72% |
+#' | Weak | 1,000 | 95%, 91% | 72%, 73% | 78%, 70% |
+#' | Strong | 1,000 | 100%, 100% | 100%, 97% | 99%, 100% |
+#'
+#' **What the intervals say.** `interval = "regional"` gives the estimate plus and minus 1.96 standard errors, for the
+#' average change of the patients in a region compared with the average effect. It says nothing about a single patient,
+#' and all intervals together contain the truth less often than each one. A region without patients in one arm has
+#' none.
+#'
+#' * With the right characteristic, 93% to 96% of the intervals of each region contained the truth for lines and
+#'   U-shapes, 92% to 96% for curves that level off, and 88% to 96% for thresholds.
+#' * When `bits` had chosen, rightly or wrongly, it was 91% to 98% on average over the regions.
+#' * We tested 10 clinics that estimate, with 20 or 50 patients on average, and the default `proportion`, `df`, `adjust`
+#'   and `breaks`. If you change these, do it before you see the data. With fewer patients per clinic, the intervals can
+#'   be too narrow. In a small extra test, 87% contained the truth with 4 patients per clinic, 93% with 6, and 94% with
+#'   10.
+#' * Beyond 2 standard deviations, the intervals are very wide.
+#' * Intervals for single points contained the truth in only 6% to 70% of cases close to a jump. You cannot see from
+#'   the curve whether there is a jump, so the function does not offer them.
+#'
+#' We did not test yes/no outcomes, fewer than 20 clinics, or treatments given to whole clinics.
+#'
+#' @return An object of class `bits_modifier`, as described in [refit_modifier()]. `mode` is `"clinic"`, `"patient"` or
+#'   `"same"`, and `ranking` has one row per candidate:
+#' * `modifier`: the candidate.
+#' * `mean`: its average interaction score with the treatment.
+#' * `first`, `top3`: the share of draws in which it ranks first, or among the first three, among the candidates.
+#' * `rhat`, `ess_bulk`: whether the chains agree, as in [diagnose_interactions()]. `NA` without the package
+#'   `posterior`.
+#'
+#' @seealso [refit_modifier()] for a fit that you already have.
+#'
+#' @examplesIf interactive()
+#' set.seed(1)
+#' d <- data.frame(treatment = rbinom(1000, 1, 0.5), age = rnorm(1000, 60, 10), bmi = rnorm(1000, 27, 4),
+#'                 clinic = factor(rep(1:20, 50)))
+#' z <- (d$age - 60) / 10
+#' d$y <- d$treatment * 0.7 * (z^2 - 1) + rnorm(20)[d$clinic] + rnorm(1000)
+#' result <- discover_modifier(y ~ bart(treatment + age + bmi) + (1 + treatment | clinic), d, "treatment",
+#'                             candidates = c("age", "bmi"), group = "clinic", split = "clinic")
+#' result
+#' plot(result)
+#' @export
+discover_modifier <- function(formula, data, treatment, candidates, group, patient = NULL, adjust = NULL, split,
+                              proportion = 0.5, split_seed = 1, fit_seed = 42, df = 4, breaks = NULL,
+                              interval = "none", ...) {
+  if (missing(split) || !is.character(split) || length(split) != 1 || !split %in% c("clinic", "patient", "none")) {
+    stop("Choose `split`: \"clinic\", \"patient\" or \"none\". See ?discover_modifier for what each one means.",
+         call. = FALSE)
+  }
+  if (!identical(interval, "none") && !identical(interval, "regional")) {
+    stop("`interval` must be \"none\" or \"regional\". Intervals for single points of the curve were wrong near jumps ",
+         "in our simulation, so there are none.", call. = FALSE)
+  }
+  if (interval == "regional" && split != "clinic") {
+    stop("`interval = \"regional\"` needs `split = \"clinic\"`. With other splits, the same patients or groups choose ",
+         "the modifier and estimate the curve.", call. = FALSE)
+  }
+  if (!is.data.frame(data)) stop("`data` must be a data frame.", call. = FALSE)
+  check_positive(proportion, "proportion", below = 1)
+  check_whole_number(split_seed, "split_seed", smallest = 0)
+  check_whole_number(fit_seed, "fit_seed", smallest = 0)
+  check_whole_number(df, "df", smallest = 2)
+  settings <- list(...)
+  allowed <- c("power", "base", "n_trees", "chains", "warmup", "draws", "cores", "k", "adapt_delta")
+  if (length(settings) > 0 && (is.null(names(settings)) || !all(names(settings) %in% allowed))) {
+    stop("Unknown argument: ", paste(setdiff(names(settings), allowed), collapse = ", "),
+         ". Only these settings of fit_interaction() can be changed: ", paste(allowed, collapse = ", "), ".",
+         call. = FALSE)
+  }
+  check_one_name(treatment, names(data), "treatment", "the columns of `data`")
+  check_one_name(group, names(data), "group", "the columns of `data`")
+  if (!is.null(patient)) check_one_name(patient, names(data), "patient", "the columns of `data`")
+
+  # everything that does not need the outcome is checked and fixed before the first model
+  design <- study_design(formula, data, treatment, group)
+  check_one_name(treatment, design$predictors, "treatment", "the predictors in bart()")
+  if (!is.character(candidates) || length(candidates) == 0 || anyDuplicated(candidates) ||
+      !all(candidates %in% setdiff(design$predictors, treatment))) {
+    stop("`candidates` must be names of different predictors in bart(), without the treatment.", call. = FALSE)
+  }
+  adjusted <- lapply(candidates, function(name) adjust_terms(adjust, design, treatment, name, group))
+  other_terms <- c(lapply(design$outside, str2lang), adjusted)
+  used <- unique(c(design$outcome, design$predictors, unlist(lapply(other_terms, all.vars)),
+                   group, patient))
+  unknown <- setdiff(used, names(data))
+  if (length(unknown) > 0) stop("`data` has no column: ", paste(unknown, collapse = ", "), ".", call. = FALSE)
+  complete <- stats::complete.cases(data[used])
+  data <- data[complete, , drop = FALSE]
+  check_infinite(data[used])
+  if (nrow(data) == 0) stop("No row is without missing values.", call. = FALSE)
+  check_study(data, design$outcome, treatment, candidates, group, patient)
+
+  first <- split_rows(data, treatment, group, split, proportion, split_seed)
+  part <- function(rows) {
+    x <- data[rows, , drop = FALSE]
+    factors <- vapply(x, is.factor, NA)
+    x[factors] <- lapply(x[factors], droplevels)
+    x
+  }
+  discovery <- part(first)
+  estimation <- if (split == "none") discovery else part(!first)
+  check_study(discovery, design$outcome, treatment, candidates, group, patient, "the part that chooses the modifier")
+  check_study(estimation, design$outcome, treatment, candidates, group, patient, "the part that estimates the curve")
+  arms <- table(as.character(estimation[[group]]), estimation[[treatment]])
+  n_groups <- sum(rowSums(arms > 0) == 2)
+  if (interval == "regional" && n_groups < 10) {
+    stop("`interval = \"regional\"` needs at least 10 groups with both arms in the part that estimates ",
+         "the curve. Here, there are ", n_groups, ". Fewer were not tested.", call. = FALSE)
+  }
+  # whatever is chosen, the second model must be possible. It is better to stop now than after the first model
+  for (k in seq_along(candidates)) {
+    modifier_basis(estimation, candidates[k], df)
+    modifier_regions(estimation[[candidates[k]]], breaks)
+    adjust_matrix(estimation, adjusted[[k]])
+  }
+
+  fit <- tryCatch(
+    do.call(fit_interaction, c(list(formula, discovery, seed = fit_seed, pairs_with = treatment, keep_trees = FALSE),
+                               settings)),
+    error = function(e) conditionMessage(e))
+  modifier <- second <- ranking <- NULL
+  if (is.character(fit)) {
+    status <- paste0("no curve: the first model failed with the message: ", fit)
+    warnings <- character()
+  } else {
+    warnings <- fit$info$warnings
+    ranking <- rank_candidates(fit, treatment, candidates)
+    modifier <- attr(ranking, "nominee")
+    status <- if (!is.null(attr(ranking, "tied"))) {
+      paste("no curve: several candidates share the highest score:", paste(attr(ranking, "tied"), collapse = ", "))
+    } else "no curve: no candidate has a score above 0"
+    attr(ranking, "nominee") <- attr(ranking, "tied") <- NULL
+  }
+  adjust <- if (!is.null(modifier)) adjusted[[match(modifier, candidates)]]
+  if (!is.null(modifier)) {
+    second <- modifier_model(estimation, design, treatment, modifier, group, patient, adjust, df, breaks,
+                             intervals = interval == "regional")
+    status <- second$status
+  }
+  new_modifier(c(clinic = "clinic", patient = "patient", none = "same")[[split]], modifier, ranking, second, design,
+               treatment, adjust, group, df, breaks, formula = paste(trimws(deparse(formula)), collapse = " "),
+               warnings = warnings, left_out = sum(!complete), estimation = estimation, discovery = discovery,
+               reason = switch(split,
+                               none = "the same data chose the modifier. See ?discover_modifier.",
+                               patient = "the same groups chose the modifier. See ?discover_modifier.",
+                               clinic = "use `interval = \"regional\"` for intervals of the regions."),
+               interval = interval,
+               settings = list(split = split, proportion = proportion, split_seed = split_seed, fit_seed = fit_seed),
+               status = status)
+}
+
+# Which rows choose the modifier. Whole groups, or patients within each group and arm. Where the number is not whole,
+# chance decides whether to round up or down. The random numbers of the user are not affected
+split_rows <- function(data, treatment, group, split, proportion, seed) {
+  if (split == "none") return(rep(TRUE, nrow(data)))
+  state <- random_state()
+  on.exit(restore_random_state(state))
+  set.seed(seed)
+  some <- function(n) {
+    size <- floor(n * proportion)
+    size <- size + (stats::runif(1) < n * proportion - size)
+    sample.int(n, size)
+  }
+  groups <- as.character(data[[group]])
+  if (split == "clinic") {
+    all <- sort(unique(groups))
+    chosen <- some(length(all))
+    if (min(length(chosen), length(all) - length(chosen)) < 3) {
+      stop("With ", length(all), " groups, `split = \"clinic\"` leaves fewer than 3 groups in one part.", call. = FALSE)
+    }
+    return(groups %in% all[chosen])
+  }
+  first <- logical(nrow(data))
+  strata <- split(seq_len(nrow(data)), list(groups, as.numeric(data[[treatment]])), drop = TRUE)
+  for (rows in strata) first[rows[some(length(rows))]] <- TRUE
+  first
+}
