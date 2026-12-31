@@ -4,7 +4,7 @@
 
 It supports grouped data, such as patients within clinics, through a random effect for the group.
 
-**Status:** version 0.6.0. Functions may still change.
+**Status:** version 0.7.0. Functions may still change.
 
 ## Installation
 
@@ -187,7 +187,7 @@ See `?calc.interaction` for the details.
 - **Transformations** such as `log(dose)` must be added to the data as columns before they can be scored.
 - **It has mostly been run on macOS.** The tests also passed on Linux and Windows, but nearly all simulations above were run on a Mac.
 
-The [validation report](https://github.com/chenhz1223/bits-simulations/blob/main/validation_report.md) has the simulations behind version 0.6, with failed rules, runtimes and what we did not test. The scripts and result tables of all our simulations are in [bits-simulations](https://github.com/chenhz1223/bits-simulations).
+The [validation report](https://github.com/chenhz1223/bits-simulations/blob/main/validation_report.md) has the simulations behind version 0.6, with failed rules, runtimes and what we did not test. The [report on the second model](https://github.com/chenhz1223/bits-simulations/blob/main/second_model/report.md) does the same for version 0.7. The scripts and result tables of all our simulations are in [bits-simulations](https://github.com/chenhz1223/bits-simulations).
 
 ## Related work
 

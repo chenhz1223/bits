@@ -1,4 +1,6 @@
-# bits (development version)
+# bits 0.7.0
+
+This version adds a second model for curves. It estimates how a treatment effect changes with one characteristic, and can do so with other clinics than those that chose it. The default settings and the way scores are computed have not changed. A copy of the outcome in other units, or stored as text, now stops with an error if it is used as a predictor.
 
 * The simulation studies and the validation report have moved to their own repository, [bits-simulations](https://github.com/chenhz1223/bits-simulations). The folder `simulation/`, which the news of older versions mentions, is still in the releases up to 0.6.0.
 * The early Python experiments with other models, and two unfinished R scripts, have moved there too. They were not part of any release.

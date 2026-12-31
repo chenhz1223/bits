@@ -10,7 +10,7 @@ This guide uses `discover_modifier()` for two simulated trials. In the first, th
 with age, and the result is useful. In the second, the effect jumps at age 65, and the curve is misleading. With real
 data, you would not know which of the two you have.
 
-The code is not run when the package is installed. The output below comes from the development version of 0.7. Models
+The code is not run when the package is installed. The output below comes from version 0.7.0. Models
 with groups can give slightly different numbers on another computer.
 
 ## The data

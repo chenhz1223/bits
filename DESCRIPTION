@@ -1,6 +1,6 @@
 Package: bits
 Title: Bayes Interaction Tools
-Version: 0.6.0.9000
+Version: 0.7.0
 Authors@R: 
     person("Chenhao", "Zhao", , "czhao1223@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0001-5607-7443"))
