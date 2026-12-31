@@ -7,7 +7,7 @@ describe_model <- function(bart_model, formula, data) {
   yes_no <- if (grouped) bart_model$family$family == "binomial" else bart_model$fit$control@binary
   package <- if (grouped) "stan4bart" else "dbarts"
   version <- function(name) as.character(utils::packageVersion(name))
-  outcome <- gsub("`", "", paste(deparse(formula[[2]]), collapse = " "))
+  outcome <- column_names(paste(deparse(formula[[2]], backtick = TRUE), collapse = " "))
   list(versions = c(R = as.character(getRversion()), bits = version("bits"), dbarts = version("dbarts"),
                     if (grouped) c(stan4bart = version("stan4bart"))),
        package = package,

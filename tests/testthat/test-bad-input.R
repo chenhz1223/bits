@@ -159,7 +159,7 @@ test_that("a copy of the outcome under another name is rejected", {
   d <- sim_data()
   d$copy <- d$y
   for (formula in list(y ~ x1 + copy, y ~ ., y ~ bart(x1 + copy) + (1 | g), y ~ bart(x1 + x2) + copy + (1 | g))) {
-    expect_error(scores(formula, d), "same values as the outcome: copy. Remove", fixed = TRUE)
+    expect_error(scores(formula, d), "same values as the outcome, or do so after rescaling: copy. Remove", fixed = TRUE)
   }
   check <- function(formula, groups) check_input(formula, d, uses_stan4bart = groups, categories = "together")
   expect_no_error(check(y ~ . - copy, FALSE))
@@ -168,10 +168,45 @@ test_that("a copy of the outcome under another name is rejected", {
   expect_no_error(check(y ~ x1 + copy, FALSE))
   # only the rows that the model uses count, and a TRUE/FALSE outcome equals its copy with 0 and 1
   d$x1[1] <- NA
-  expect_error(check(y ~ x1 + copy, FALSE), "same values as the outcome: copy")
+  expect_error(check(y ~ x1 + copy, FALSE), "rescaling: copy")
   d$y <- d$x2 > 0
   d$copy <- as.numeric(d$y)
-  expect_error(check(y ~ x1 + copy, FALSE), "same values as the outcome: copy")
+  expect_error(check(y ~ x1 + copy, FALSE), "rescaling: copy")
+})
+
+test_that("a copy of the outcome in other units or as text is rejected, and a possible copy gives a warning", {
+  d <- sim_data()
+  check <- function(other, y = d$y, rows = seq_len(nrow(d))) {
+    d$y <- y
+    d$other <- other
+    check_input(y ~ x1 + other, d[rows, ], uses_stan4bart = FALSE, categories = "together")
+  }
+  yes <- as.numeric(d$x2 > 0)
+  grade <- rep(1:3, length.out = nrow(d))
+
+  for (copy in list(2.2 * d$y - 5, -d$y / 1e6, 1e6 + d$y, as.character(d$y), factor(d$y), paste0(" ", d$y))) {
+    expect_error(check(copy), "after rescaling: other. Remove", fixed = TRUE)
+  }
+  expect_error(check(10 * grade, grade), "after rescaling: other.", fixed = TRUE)
+  expect_error(check(as.character(yes), yes), "after rescaling: other.", fixed = TRUE)
+  expect_error(check(d$y, rows = 1:4), "after rescaling: other.", fixed = TRUE)
+
+  # chance, or a very strong effect, could also look like this
+  for (label in list(ifelse(yes == 1, "yes", "no"), factor(yes, labels = c("no", "yes")), yes + 1, 1 - yes, yes == 0)) {
+    expect_warning(check(label, yes), "match the outcome one to one: other. Remove", fixed = TRUE)
+  }
+  expect_warning(check(c("low", "middle", "high")[grade], grade), "one to one: other.", fixed = TRUE)
+  expect_warning(check(2 * d$y, rows = 1:4), "one to one: other.", fixed = TRUE)
+
+  # close to the outcome, but not the same
+  expect_silent(check(replace(2 * d$y, 1, 0)))
+  expect_silent(check(d$y + 1e-6 * d$x3))
+  expect_silent(check(d$y^3))
+  expect_silent(check(paste("patient", seq_len(nrow(d)))))
+  expect_silent(check(c("a", "b", "b")[grade], grade))
+  expect_silent(check(ifelse(yes == 1, "yes", "no")))
+  expect_silent(check(replace(yes, 1, 1 - yes[1]), yes))
+  expect_silent(check(rep("same", nrow(d))))
 })
 
 test_that("an offset stops in models that would ignore it", {

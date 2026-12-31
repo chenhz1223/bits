@@ -31,9 +31,18 @@ restore_random_state <- function(state) {
   else if (!is.null(random_state())) rm(".Random.seed", envir = globalenv())
 }
 
+# The column that each term of a formula stands for. R writes the column `x 3` with backticks, and a column whose name has a
+# backtick or a backslash with an extra backslash. Other terms, such as x1:x2, are not columns and stay as they are
+column_names <- function(terms) {
+  vapply(terms, function(term) {
+    column <- str2lang(term)
+    if (is.name(column)) as.character(column) else gsub("`", "", term)
+  }, "", USE.NAMES = FALSE)
+}
+
 # stop early, with a clear message, on input that would otherwise fail inside dbarts or stan4bart
 check_input <- function(formula, data, uses_stan4bart, categories, pairs_with = NULL) {
-  outcome <- gsub("`", "", paste(deparse(formula[[2]]), collapse = " "))
+  outcome <- column_names(paste(deparse(formula[[2]], backtick = TRUE), collapse = " "))
   if (!outcome %in% names(data)) {
     stop("The outcome must be a column of `data`. Not found: ", outcome,
          ". Add a transformed outcome to `data` as a new column first.", call. = FALSE)
@@ -55,7 +64,8 @@ check_input <- function(formula, data, uses_stan4bart, categories, pairs_with = 
   }
   if (length(in_bart) == 1) scored[[3]] <- in_bart[[1]][[2]]
   scored <- attr(terms(scored, data = data), "term.labels")
-  scored <- gsub("`", "", scored[!grepl("|", scored, fixed = TRUE)])
+  bars <- Filter(function(term) !is.name(str2lang(term)) && grepl("|", term, fixed = TRUE), scored)  # (1 | clinic)
+  scored <- column_names(setdiff(scored, bars))
   unknown <- setdiff(scored, names(data))
   if (length(unknown) > 0) {
     stop("Each scored predictor must be a column of `data`. Not found: ", paste(unknown, collapse = ", "),
@@ -110,12 +120,16 @@ check_input <- function(formula, data, uses_stan4bart, categories, pairs_with = 
     stop("The outcome has only the values 0 and 1 in the ", sum(used_rows), " rows without missing values, so it ",
          "would be treated as a yes/no outcome. Remove the other rows first if that is what you want.", call. = FALSE)
   }
-  # a copy of the outcome under another name
-  same_values <- function(x) (is.numeric(x) || is.logical(x)) && all(x[used_rows] == data[[outcome]][used_rows])
-  copies <- Filter(function(name) same_values(data[[name]]), intersect(right_side, names(data)))
-  if (length(copies) > 0) {
-    stop("These predictors have exactly the same values as the outcome: ", paste(copies, collapse = ", "),
-         ". Remove them from the formula.", call. = FALSE)
+  # the outcome under another name, also in other units or as text
+  used <- intersect(right_side, names(data))
+  match <- vapply(used, function(name) matches_outcome(data[[name]][used_rows], data[[outcome]][used_rows]), "")
+  if (any(match == "copy")) {
+    stop("These predictors have the same values as the outcome, or do so after rescaling: ",
+         paste(used[match == "copy"], collapse = ", "), ". Remove them from the formula.", call. = FALSE)
+  }
+  if (any(match == "maybe")) {
+    warning("These predictors match the outcome one to one: ", paste(used[match == "maybe"], collapse = ", "),
+            ". Remove them from the formula if they were made from the outcome.", call. = FALSE)
   }
 
   # BART leaves out a predictor with only one value, so it has no pairs
@@ -138,6 +152,32 @@ check_input <- function(formula, data, uses_stan4bart, categories, pairs_with = 
   } else {
     check_names(scored, scored, pairs_with)
   }
+}
+
+# Is `x` the outcome `y` under another name? Gives "copy", "maybe" or "no".
+# "copy": the values are the same, or y = a + b * x in every row, such as for a weight in kg and in pounds. This also covers
+#   numbers stored as text. The largest difference allowed is 1e-8 of the range of y.
+# "maybe": each value of `x` belongs to one value of `y` and the other way round, but this could be chance or a real
+#   effect. That is so if one of them has only two values, such as "yes" and 1, if there are fewer than 10 rows, or if `x`
+#   has names instead of numbers. Text with a different value in each row, such as a patient number, does not count.
+# A copy that was rounded is not found
+matches_outcome <- function(x, y) {
+  y <- as.numeric(y)
+  text <- is.character(x) || is.factor(x)
+  if (!text && !is.numeric(x) && !is.logical(x)) return("no")
+  if (anyNA(x) || !all(is.finite(y))) return("no")
+  number <- if (text) suppressWarnings(as.numeric(as.character(x))) else as.numeric(x)
+  if (all(is.finite(number))) {
+    if (all(number == y)) return("copy")
+    low <- which.min(number)
+    high <- which.max(number)
+    if (number[low] == number[high]) return("no")
+    line <- y[low] + (y[high] - y[low]) * (number - number[low]) / (number[high] - number[low])
+    if (max(abs(y - line)) > 1e-8 * diff(range(y))) return("no")
+    return(if (length(unique(y)) > 2 && length(y) >= 10) "copy" else "maybe")
+  }
+  n <- length(unique(x))
+  if (text && n < length(x) && n == length(unique(y)) && n == nrow(unique(data.frame(x, y)))) "maybe" else "no"
 }
 
 # stop early if two predictors, or two pairs, would have the same name, or if there is no pair to score.

@@ -1,7 +1,9 @@
 # bits (development version)
 
-* The simulation studies and the validation report have moved to their own repository, [bits-simulations](https://github.com/chenhz1223/bits-simulations). The package itself has not changed. The folder `simulation/`, which the news of older versions mentions, is still in the releases up to 0.6.0.
+* The simulation studies and the validation report have moved to their own repository, [bits-simulations](https://github.com/chenhz1223/bits-simulations). The folder `simulation/`, which the news of older versions mentions, is still in the releases up to 0.6.0.
 * The early Python experiments with other models, and two unfinished R scripts, have moved there too. They were not part of any release.
+* The check for copies of the outcome among the predictors now also finds copies in other units, such as `2.2 * y - 5`, and numbers stored as text. These stop with an error, as exact copies already did. If a predictor matches the outcome one to one but this could also be chance or a very strong effect, such as "yes" and "no" for 1 and 0, there is a warning. A rounded copy is not found.
+* Column names that contain a backtick or a backslash now work in formulas. Before, they stopped with an error.
 
 # bits 0.6.0
 

@@ -17,6 +17,30 @@ test_that("odd names give the same scores as simple ones", {
   expect_equal(names(which.max(colMeans(grouped))), "4th (mg/L) : x 3")
 })
 
+test_that("names with a backtick, a backslash, a bar or the separator of the pairs work everywhere", {
+  skip_on_cran()
+  d <- sim_data(group_sd = 1)
+  odd <- d
+  names(odd) <- c("a`b", "x1 : x2", "c\\d", "e|f", "g", "the `outcome`")
+  fit <- function(formula, data) {
+    capture.output(r <- fit_interaction(formula, data, n_trees = 10, chains = 1, warmup = 50, draws = 50, cores = 1))
+    r
+  }
+  for (formulas in list(list(y ~ x1 + x2 + x3 + x4, `the \`outcome\`` ~ `a\`b` + `x1 : x2` + `c\\d` + `e|f`),
+                        list(y ~ bart(x1 + x2 + x3 + x4) + (1 | g),
+                             `the \`outcome\`` ~ bart(`a\`b` + `x1 : x2` + `c\\d` + `e|f`) + (1 | g)))) {
+    simple <- fit(formulas[[1]], d)
+    result <- fit(formulas[[2]], odd)
+    expect_equal(names(result$predictors), names(odd)[1:4])
+    expect_equal(result$info$outcome, "the `outcome`")
+    expect_equal(unname(as.matrix(result$scores)), unname(as.matrix(simple$scores)))
+    expect_equal(summary(result)$mean, summary(simple)$mean)
+    expect_equal(unname(as.matrix(restrict_pairs(result, "x1 : x2")$scores)),
+                 unname(as.matrix(restrict_pairs(simple, "x2")$scores)))
+    expect_equal(tree_summary(result)$predictors$splits, tree_summary(simple)$predictors$splits)
+  }
+})
+
 test_that("categories keep the user's column name", {
   skip_on_cran()
   d <- sim_data(group_sd = 1)
