@@ -1,9 +1,13 @@
-# bits (development version)
+# bits 0.8.0
+
+This version opens `refit_modifier()` and `discover_modifier()` to two more kinds of studies: several visits per patient, and yes/no outcomes. The default settings and the way scores are computed have not changed. Two checks in these functions are stricter, see below.
 
 * `refit_modifier()` and `discover_modifier()` now work with several visits per patient. Add `(1 | patient)` to the formula and name the column in `patient`. The group, the treatment and the modifier must stay the same over all visits of a patient. Each patient counts once in all averages, however many visits there are, and a split keeps all visits of a patient together. Intervals need at least 15 patients per group on average. We tested 10, which was not clearly enough, and 20, which was.
 * Both functions also work with a 0/1 outcome and one row per patient. The curve then shows the change of the risk difference, while `bits` scores interactions on the probit scale. `?refit_modifier` explains when the two can disagree. There are no intervals for yes/no outcomes, because they did not pass our simulation.
 * In both functions, the column named in `patient` can no longer be a predictor in `bart()`. Before, `bart(.)` could include it without a message.
+* Both functions now stop if the outcome has only two values other than 0 and 1, such as 1 and 2. Code such an outcome as 0 and 1.
 * `discover_modifier()` warns if the intervals rest on fewer than 10 patients per group on average.
+* The guide `vignettes/modifier.Rmd` has an example for several visits and one for a yes/no outcome. The [simulation report](https://github.com/chenhz1223/bits-simulations/blob/main/visits_and_yes_no/report.md) says what was tested and what failed.
 
 # bits 0.7.0
 
