@@ -2,8 +2,9 @@
 # used by refit_modifier() and discover_modifier(). The parts of the package that score interactions do not use it
 
 # What a formula says about the study, or an error if the second model does not fit to it. `data` is needed for a `.`.
-# Gives the names of the outcome, the group and the predictors in the trees, and the terms outside bart() as text
-study_design <- function(formula, data, treatment, group) {
+# Gives the names of the outcome and the predictors in the trees, the terms outside bart() as text, and whether the
+# formula has a term for patients with several visits
+study_design <- function(formula, data, treatment, group, patient = NULL) {
   if (!inherits(formula, "formula") || length(formula) != 3) {
     stop("`formula` must be a formula with an outcome, such as y ~ bart(treatment + age) + (1 + treatment | clinic).",
          call. = FALSE)
@@ -19,21 +20,28 @@ study_design <- function(formula, data, treatment, group) {
   is_bart <- vapply(parts, function(part) length(find_bart(part)) > 0, NA)
   wanted <- paste0("(1 + ", as_term(treatment), " | ", as_term(group), ")")
   bars <- parts[is_group]
+  is_patient <- vapply(bars, function(bar) !is.null(patient) && identical(bar, call("|", 1, as.name(patient))), NA)
+  visits <- any(is_patient)
+  bars <- bars[!is_patient]
   fits <- length(bars) == 1 && identical(bars[[1]][[1]], as.name("|")) && identical(bars[[1]][[3]], as.name(group))
   if (fits) {
     slopes <- terms(as.formula(call("~", bars[[1]][[2]])))
     fits <- attr(slopes, "intercept") == 1 && identical(column_names(attr(slopes, "term.labels")), treatment)
   }
   if (!fits) {
-    stop("The group term of the formula must be ", wanted, ", and the only one. Other study designs are not tested.",
-         call. = FALSE)
+    stop("The group term of the formula must be ", wanted, ", and the only one apart from (1 | patient) for several ",
+         "visits, where `patient` names the column of the patients. Other study designs are not tested.", call. = FALSE)
   }
 
   inside <- formula
   inside[[3]] <- in_bart[[1]][[2]]
+  predictors <- column_names(attr(terms(inside, data = data), "term.labels"))
+  if (!is.null(patient) && patient %in% predictors) {
+    stop("`", patient, "` identifies the patients, so it cannot be a predictor. Remove it from bart().", call. = FALSE)
+  }
   list(outcome = column_names(paste(deparse(formula[[2]], backtick = TRUE), collapse = " ")),
-       predictors = column_names(attr(terms(inside, data = data), "term.labels")),
-       outside = labels[!is_group & !is_bart])
+       predictors = predictors,
+       outside = labels[!is_group & !is_bart], visits = visits)
 }
 
 # a column name as it is written in a formula
@@ -70,7 +78,8 @@ adjust_terms <- function(adjust, design, treatment, modifier, group) {
 }
 
 # stop on data that the second model is not made for. `rows` says which rows, for the error messages
-check_study <- function(data, outcome, treatment, modifiers, group, patient, rows = "the rows used") {
+check_study <- function(data, design, treatment, modifiers, group, patient, rows = "the rows used") {
+  outcome <- design$outcome
   arm <- data[[treatment]]
   if (!(is.numeric(arm) || is.logical(arm)) || !setequal(arm, c(0, 1))) {
     stop("`treatment` must be a 0/1 column with both arms in ", rows, ".", call. = FALSE)
@@ -82,8 +91,22 @@ check_study <- function(data, outcome, treatment, modifiers, group, patient, row
   if (!any(tapply(arm, groups, function(x) length(unique(x)) == 2))) {
     stop("The treatment must vary within groups. Here, each value of `", group, "` has only one arm.", call. = FALSE)
   }
-  if (!is.null(patient) && anyDuplicated(data[[patient]])) {
-    stop("Some patients have several rows. The second model needs one row for each patient.", call. = FALSE)
+  several <- !is.null(patient) && anyDuplicated(data[[patient]]) > 0
+  if (several && !design$visits) {
+    stop("Some patients have several rows. If these are visits, add (1 | ", as_term(patient), ") to the formula of ",
+         "the first model. Without it, each visit counts as a different patient.", call. = FALSE)
+  }
+  if (design$visits) {
+    if (!several) {
+      if (rows != "the rows used") stop("No patient has several rows in ", rows, ".", call. = FALSE)
+      stop("Each patient has one row. Remove (1 | ", as_term(patient), ") from the formula.", call. = FALSE)
+    }
+    for (name in c(group, treatment, modifiers)) {
+      if (nrow(unique(data.frame(as.character(data[[patient]]), data[[name]]))) > length(unique(data[[patient]]))) {
+        stop("`", name, "` changes between the rows of a patient. The group, the treatment and the modifier must stay ",
+             "the same over all visits. If different patients share an identifier, give each their own.", call. = FALSE)
+      }
+    }
   }
   for (name in modifiers) {
     x <- data[[name]]
@@ -106,7 +129,8 @@ check_infinite <- function(data) {
 # The effect of the treatment at the modifier z is b0 + B(z) g, with a natural spline B. The curve is this effect
 # minus its average over the rows. So b0 cancels, and only the coefficients g of the products of treatment and spline
 # are needed. With `intervals`, the regions get 95% intervals. Only discover_modifier() asks for them, after a split
-# by group
+# by group. A patient with several visits counts once in all averages and in the regions, but each visit is a row of the
+# model
 modifier_model <- function(data, design, treatment, modifier, group, patient, adjust, df, breaks, intervals = FALSE) {
   z <- as.numeric(data[[modifier]])
   arm <- as.numeric(data[[treatment]])
@@ -127,7 +151,18 @@ modifier_model <- function(data, design, treatment, modifier, group, patient, ad
                  columns(unclass(basis)[, , drop = FALSE] * arm, "t"))
   in_curve <- grepl("^t", colnames(fixed))
   table <- data.frame(y = as.numeric(data[[design$outcome]]), fixed, group = as.factor(as.character(data[[group]])))
-  formula <- as.formula(paste("y ~", paste(colnames(fixed), collapse = " + "), "+ (1 + arm | group)"))
+  formula <- paste("y ~", paste(colnames(fixed), collapse = " + "), "+ (1 + arm | group)")
+  one_row <- rep(TRUE, nrow(data))
+  weight <- rep(1, nrow(data))
+  if (design$visits) {
+    id <- as.character(data[[patient]])
+    table$patient <- as.factor(id)
+    formula <- paste(formula, "+ (1 | patient)")
+    one_row <- !duplicated(id)
+    weight <- 1 / stats::ave(rep(1, length(id)), id, FUN = sum)
+  }
+  formula <- as.formula(formula)
+  average <- function(x, i) colSums(x[i, , drop = FALSE] * weight[i]) / sum(weight[i])
 
   notes <- if (length(constant) > 0) {
     paste0("not in the second model, because they have only one value in these rows: ",
@@ -145,9 +180,10 @@ modifier_model <- function(data, design, treatment, modifier, group, patient, ad
   converged <- model@optinfo$conv$opt == 0 &&
     !any(grepl("failed to converge|unable to evaluate|nearly unidentifiable", convergence))
 
-  support <- count_support(data, treatment, modifier, breaks, patient, group)
-  region <- modifier_regions(data[[modifier]], breaks)
-  center <- colMeans(basis)
+  cuts <- if (is.null(breaks)) default_breaks(z[one_row]) else breaks
+  support <- count_support(data, treatment, modifier, cuts, patient, group)
+  region <- modifier_regions(data[[modifier]], cuts)
+  center <- average(basis, seq_along(z))
   both <- c(max(min(z[arm == 0]), min(z[arm == 1])), min(max(z[arm == 0]), max(z[arm == 1])))
   grid <- seq(min(z), max(z), length.out = 101)
   result <- list(status = "ok", curve = NULL, regions = support, average_effect = NA_real_,
@@ -155,8 +191,8 @@ modifier_model <- function(data, design, treatment, modifier, group, patient, ad
                             messages = unique(notes)),
                  basis = list(df = df, knots = as.numeric(attr(basis, "knots")),
                               boundary = as.numeric(attr(basis, "Boundary.knots")), center = as.numeric(center)),
-                 # for the plot: the number of rows per arm, without the values of single patients
-                 histogram = count_histogram(z, arm))
+                 # for the plot: the number of patients per arm, without the values of single patients
+                 histogram = count_histogram(z[one_row], arm[one_row], range(z)))
   if (length(dropped) > 0 || !converged) {
     result$status <- if (length(dropped) > 0) "no curve: the predictors of the second model determine each other"
                      else "no curve: the second model did not converge"
@@ -168,16 +204,15 @@ modifier_model <- function(data, design, treatment, modifier, group, patient, ad
   result$curve <- data.frame(value = grid, change = curve_contrast(stats::predict(basis, grid), center, g, V)$estimate,
                              supported = grid >= both[1] & grid <= both[2])
   rows <- split(seq_along(z), region)
-  means <- t(vapply(rows, function(i) if (length(i) > 0) colMeans(basis[i, , drop = FALSE]) else rep(NA_real_, df),
-                    numeric(df)))
-  result$regions$mean_value <- vapply(rows, function(i) if (length(i) > 0) mean(z[i]) else NA_real_, 0)
-  average <- curve_contrast(means, center, g, V)
-  result$regions$change <- average$estimate
+  means <- t(vapply(rows, function(i) if (length(i) > 0) average(basis, i) else rep(NA_real_, df), numeric(df)))
+  result$regions$mean_value <- vapply(rows, function(i) if (length(i) > 0) average(cbind(z), i) else NA_real_, 0)
+  change <- curve_contrast(means, center, g, V)
+  result$regions$change <- change$estimate
   if (intervals) {
     # none where one arm has no rows, because the estimate then rests on the shape of the curve alone
-    se <- ifelse(support$rows_0 > 0 & support$rows_1 > 0, average$se, NA)
-    result$regions$lower <- average$estimate - 1.96 * se
-    result$regions$upper <- average$estimate + 1.96 * se
+    se <- ifelse(support$rows_0 > 0 & support$rows_1 > 0, change$se, NA)
+    result$regions$lower <- change$estimate - 1.96 * se
+    result$regions$upper <- change$estimate + 1.96 * se
   }
   result$average_effect <- unname(coefficients["arm"] + sum(center * g))
   result$basis$coefficients <- unname(g)
@@ -226,9 +261,9 @@ curve_contrast <- function(basis, center, g, V) {
   data.frame(estimate = drop(a %*% g), se = sqrt(pmax(rowSums((a %*% V) * a), 0)))
 }
 
-# How many rows of each arm have a modifier value in each of 20 bins of equal width
-count_histogram <- function(z, arm) {
-  edges <- seq(min(z), max(z), length.out = 21)
+# How many patients of each arm have a modifier value in each of 20 bins of equal width. `z` has one value per patient
+count_histogram <- function(z, arm, limits) {
+  edges <- seq(limits[1], limits[2], length.out = 21)
   bin <- findInterval(z, edges, rightmost.closed = TRUE)
   count <- function(rows) tabulate(bin[rows], 20)
   data.frame(from = edges[-21], to = edges[-1], rows_0 = count(arm == 0), rows_1 = count(arm == 1))
@@ -287,17 +322,18 @@ print.bits_modifier <- function(x, digits = 3, ...) {
     cat("\nChange of the effect in each region, compared with the average effect of ",
         format(x$average_effect, digits = digits), ":\n", sep = "")
     shown <- as.data.frame(unclass(x$regions), stringsAsFactors = FALSE)
-    columns <- c("region", "rows_0", "rows_1", "change", "lower", "upper")
+    counts <- if (isTRUE(about$visits)) c("patients_0", "patients_1") else c("rows_0", "rows_1")
+    columns <- c("region", counts, "change", "lower", "upper")
     print(shown[intersect(columns, names(shown))], digits = digits, row.names = FALSE)
     one_arm <- x$regions$rows_0 == 0 | x$regions$rows_1 == 0
     if (any(one_arm)) {
-      cat("No rows in at least one arm: ", paste(x$regions$region[one_arm], collapse = "; "),
+      cat("No patients in at least one arm: ", paste(x$regions$region[one_arm], collapse = "; "),
           ". There, the estimate rests on other regions.\n", sep = "")
     }
   }
   if (isTRUE(x$diagnostics$second_model$singular)) {
     cat("\nThe second model is singular: it sees no difference between groups in level or effect, or cannot separate ",
-        "the two.\n", sep = "")
+        "the two", if (isTRUE(about$visits)) ", or sees no difference between patients", ".\n", sep = "")
   }
   if (!is.null(x$curve)) {
     cat("\n", if (x$interval$type == "regional") {
@@ -317,7 +353,12 @@ modifier_mode <- function(x) {
 }
 
 stage_lines <- function(about) {
-  size <- function(n) paste0(n[["rows"]], " patients in ", n[["groups"]], " groups")
+  size <- function(n) {
+    # results of version 0.7.0 have no count of patients, because each had one row
+    patients <- if ("patients" %in% names(n)) n[["patients"]] else n[["rows"]]
+    paste0(patients, " patients", if (isTRUE(about$visits)) paste0(" with ", n[["rows"]], " rows"), " in ",
+           n[["groups"]], " groups")
+  }
   c(if (!is.null(about$discovery)) paste0("Chosen in ", size(about$discovery)),
     if (!is.null(about$estimation)) paste0("Estimated in ", size(about$estimation)))
 }

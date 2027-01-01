@@ -26,8 +26,8 @@ discover_modifier(
 \item{formula}{The formula of the first model, with one \code{bart()} term and \code{(1 + treatment | clinic)}, such as
 \code{y ~ bart(treatment + age + bmi) + (1 + treatment | clinic)}.}
 
-\item{data}{A data frame with one row per patient. Rows with missing values in the columns used are left out before
-the split.}
+\item{data}{A data frame with one row per patient, or one row per visit if the formula has \code{(1 | patient)}. Rows with
+missing values in the columns used are left out before the split. All visits of a patient go to the same part.}
 
 \item{treatment}{The name of the 0/1 treatment. It must be randomized within the groups.}
 
@@ -37,8 +37,9 @@ such as 0 pack-years, a curve may not be possible. Then the function stops befor
 
 \item{group}{The name of the column that identifies the group, such as the clinic.}
 
-\item{patient}{The name of the column that identifies the patient, if there is one. It is used to check that each
-patient has one row.}
+\item{patient}{The name of the column that identifies the patient. If patients have several rows, such as visits, it
+is needed, and \code{(1 | patient)} must be in the formula of the first model. Without it, the function takes each row
+for a different patient. Two patients cannot have the same identifier, also not in different groups.}
 
 \item{adjust}{The predictors to hold constant, as a formula such as \code{~ bmi + sex}. By default, these are all other
 predictors of the first model, each as a straight line or as categories. The modifier itself is always in the model
@@ -135,6 +136,8 @@ be too narrow. In a small extra test, 87\% contained the truth with 4 patients p
 \item Intervals for single points contained the truth in only 6\% to 70\% of cases close to a jump. You cannot see from
 the curve whether there is a jump, so the function does not offer them.
 }
+
+These numbers are for one row per patient.
 
 We did not test yes/no outcomes, fewer than 20 clinics, or treatments given to whole clinics.
 }

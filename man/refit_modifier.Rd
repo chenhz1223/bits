@@ -18,7 +18,7 @@ refit_modifier(
 }
 \arguments{
 \item{fit}{The result of \code{\link[=fit_interaction]{fit_interaction()}}, with a numeric outcome and \code{(1 + treatment | clinic)} as its group
-term.}
+term. For several visits per patient, \code{(1 | patient)} must be there too.}
 
 \item{data}{The data that the model was fitted to, with the same rows in the same order.}
 
@@ -28,8 +28,9 @@ term.}
 
 \item{group}{The name of the column that identifies the group, such as the clinic.}
 
-\item{patient}{The name of the column that identifies the patient, if there is one. It is used to check that each
-patient has one row.}
+\item{patient}{The name of the column that identifies the patient. If patients have several rows, such as visits, it
+is needed, and \code{(1 | patient)} must be in the formula of the first model. Without it, the function takes each row
+for a different patient. Two patients cannot have the same identifier, also not in different groups.}
 
 \item{adjust}{The predictors to hold constant, as a formula such as \code{~ bmi + sex}. By default, these are all other
 predictors of the first model, each as a straight line or as categories. The modifier itself is always in the model
@@ -78,6 +79,11 @@ clinics, use \code{\link[=discover_modifier]{discover_modifier()}} from the star
 the difference between the predictions with and without the treatment at each age, minus the average of this
 difference over all patients. So 0 is the average effect. Differences between clinics are averaged out.
 
+\strong{Several visits per patient.} The second model then also has the term \code{(1 | patient)}. The group, the treatment and
+the modifier must stay the same over all visits of a patient, but other predictors may change. Each visit is a row of
+the model, but each patient counts once in the average effect, the regions, their averages and the plot, however many
+visits there are.
+
 \strong{How good is the curve?} We compared it with the curve of the trees in simulated datasets with 20 clinics and 400
 or 1,000 patients, in which one known characteristic changed the effect. For strong U-shapes, the average error was
 58\% to 64\% smaller, and the change had 98\% to 100\% of its true size in the median dataset, instead of 31\% to 67\%.
@@ -91,7 +97,8 @@ effect, the same data chose the characteristic and estimated the curve. A test o
 
 \strong{Limits.}
 \itemize{
-\item The study must have a numeric outcome, a 0/1 treatment that varies within clinics, and one row per patient.
+\item The study must have a numeric outcome, and a 0/1 treatment that varies within clinics and stays the same for each
+patient.
 \item A smooth curve cannot follow a sudden jump. It turns a threshold into a slope. In our simulation, the average error
 for thresholds was 7\% to 98\% larger than that of the trees.
 \item The model allows only one characteristic to change the effect. If another one does too and is correlated with it,

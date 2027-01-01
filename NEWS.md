@@ -1,3 +1,9 @@
+# bits (development version)
+
+* `refit_modifier()` and `discover_modifier()` now work with several visits per patient. Add `(1 | patient)` to the formula and name the column in `patient`. The group, the treatment and the modifier must stay the same over all visits of a patient. Each patient counts once in all averages, however many visits there are, and a split keeps all visits of a patient together.
+* In both functions, the column named in `patient` can no longer be a predictor in `bart()`. Before, `bart(.)` could include it without a message.
+* `discover_modifier()` warns if the intervals rest on fewer than 10 patients per group on average.
+
 # bits 0.7.0
 
 This version adds a second model for curves. It estimates how a treatment effect changes with one characteristic, and can do so with other clinics than those that chose it. The default settings and the way scores are computed have not changed. A copy of the outcome in other units, or stored as text, now stops with an error if it is used as a predictor.

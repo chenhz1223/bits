@@ -9,13 +9,14 @@
 #' clinics, use [discover_modifier()] from the start. Splitting the data after you have seen the ranking does not help.
 #'
 #' @param fit The result of [fit_interaction()], with a numeric outcome and `(1 + treatment | clinic)` as its group
-#' term.
+#' term. For several visits per patient, `(1 | patient)` must be there too.
 #' @param data The data that the model was fitted to, with the same rows in the same order.
 #' @param treatment The name of the 0/1 treatment. It must be randomized within the groups.
 #' @param modifier The name of the numeric patient characteristic, one of the predictors in `bart()`.
 #' @param group The name of the column that identifies the group, such as the clinic.
-#' @param patient The name of the column that identifies the patient, if there is one. It is used to check that each
-#'   patient has one row.
+#' @param patient The name of the column that identifies the patient. If patients have several rows, such as visits, it
+#'   is needed, and `(1 | patient)` must be in the formula of the first model. Without it, the function takes each row
+#'   for a different patient. Two patients cannot have the same identifier, also not in different groups.
 #' @param adjust The predictors to hold constant, as a formula such as `~ bmi + sex`. By default, these are all other
 #'   predictors of the first model, each as a straight line or as categories. The modifier itself is always in the model
 #'   as a curve. Choose the terms before you look at the curve. A term with only one value in the rows used, such as a
@@ -30,6 +31,11 @@
 #' the difference between the predictions with and without the treatment at each age, minus the average of this
 #' difference over all patients. So 0 is the average effect. Differences between clinics are averaged out.
 #'
+#' **Several visits per patient.** The second model then also has the term `(1 | patient)`. The group, the treatment and
+#' the modifier must stay the same over all visits of a patient, but other predictors may change. Each visit is a row of
+#' the model, but each patient counts once in the average effect, the regions, their averages and the plot, however many
+#' visits there are.
+#'
 #' **How good is the curve?** We compared it with the curve of the trees in simulated datasets with 20 clinics and 400
 #' or 1,000 patients, in which one known characteristic changed the effect. For strong U-shapes, the average error was
 #' 58% to 64% smaller, and the change had 98% to 100% of its true size in the median dataset, instead of 31% to 67%.
@@ -42,7 +48,8 @@
 #' 17% to 23% of them. So do not test the curve.
 #'
 #' **Limits.**
-#' * The study must have a numeric outcome, a 0/1 treatment that varies within clinics, and one row per patient.
+#' * The study must have a numeric outcome, and a 0/1 treatment that varies within clinics and stays the same for each
+#'   patient.
 #' * A smooth curve cannot follow a sudden jump. It turns a threshold into a slope. In our simulation, the average error
 #'   for thresholds was 7% to 98% larger than that of the trees.
 #' * The model allows only one characteristic to change the effect. If another one does too and is correlated with it,
@@ -96,13 +103,13 @@ refit_modifier <- function(fit, data, treatment, modifier, group, patient = NULL
   check_whole_number(df, "df", smallest = 2)
 
   formula <- as.formula(fit$formula)
-  design <- study_design(formula, data, treatment, group)
+  design <- study_design(formula, data, treatment, group, patient)
   adjust <- adjust_terms(adjust, design, treatment, modifier, group)
   n <- nrow(data)
   data <- rows_of_fit(fit, data)
   check_columns(data, c(all.vars(adjust), group, patient))
   check_infinite(data[c(design$outcome, modifier, all.vars(adjust))])
-  check_study(data, design$outcome, treatment, modifier, group, patient)
+  check_study(data, design, treatment, modifier, group, patient)
 
   second <- modifier_model(data, design, treatment, modifier, group, patient, adjust, df, breaks)
   others <- setdiff(names(fit$info$variables), treatment)
@@ -111,7 +118,7 @@ refit_modifier <- function(fit, data, treatment, modifier, group, patient = NULL
   complete <- identical(fit$settings$categories, "together") &&
     sum(pairs$first == this | pairs$second == this) == length(others)
   new_modifier("same", modifier, if (complete) rank_candidates(fit, treatment, others), second, design,
-               treatment, adjust, group, df, breaks, formula = fit$formula, warnings = fit$info$warnings,
+               treatment, adjust, group, patient, df, breaks, formula = fit$formula, warnings = fit$info$warnings,
                left_out = n - nrow(data), estimation = data,
                reason = "the same data chose the modifier. See ?refit_modifier.",
                settings = list(fit_seed = fit$settings$seed, values_checked = !is.null(fit$X)))
@@ -128,14 +135,18 @@ check_columns <- function(data, names) {
 }
 
 # puts a `bits_modifier` together. `second` comes from modifier_model(), or is NULL if there was nothing to estimate
-new_modifier <- function(mode, modifier, ranking, second, design, treatment, adjust, group, df, breaks, formula,
-                         warnings, left_out, estimation, discovery = estimation, reason, settings,
+new_modifier <- function(mode, modifier, ranking, second, design, treatment, adjust, group, patient, df, breaks,
+                         formula, warnings, left_out, estimation, discovery = estimation, reason, settings,
                          interval = "none", status = second$status) {
-  size <- function(data) c(rows = nrow(data), groups = length(unique(data[[group]])))
+  size <- function(data) {
+    c(rows = nrow(data), patients = if (design$visits) length(unique(data[[patient]])) else nrow(data),
+      groups = length(unique(data[[group]])))
+  }
   model <- if (!is.null(modifier)) {
     paste0(as_term(design$outcome), " ~ ", as_term(treatment), " * ns(", as_term(modifier), ", ", df, ")",
            sub("^~ *1", "", paste(trimws(deparse(adjust)), collapse = " ")),
-           " + (1 + ", as_term(treatment), " | ", as_term(group), ")")
+           " + (1 + ", as_term(treatment), " | ", as_term(group), ")",
+           if (design$visits) paste0(" + (1 | ", as_term(patient), ")"))
   }
   structure(list(status = status, mode = mode, modifier = modifier, ranking = ranking, curve = second$curve,
                  regions = second$regions, average_effect = second$average_effect,
@@ -143,8 +154,8 @@ new_modifier <- function(mode, modifier, ranking, second, design, treatment, adj
                             else list(type = interval, level = 0.95, method = "Wald, 1.96 standard errors"),
                  diagnostics = list(rows_left_out = left_out, screen_warnings = warnings, second_model = second$fit),
                  provenance = c(list(versions = second_model_versions(), outcome = design$outcome,
-                                     treatment = treatment,
-                                     group = group, formula = formula, second_model = model, df = df, breaks = breaks,
+                                     treatment = treatment, group = group, patient = patient, visits = design$visits,
+                                     formula = formula, second_model = model, df = df, breaks = breaks,
                                      discovery = size(discovery), estimation = size(estimation)), settings),
                  basis = second$basis, histogram = second$histogram),
             class = "bits_modifier")

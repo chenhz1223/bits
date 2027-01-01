@@ -136,6 +136,12 @@ rows_of_fit <- function(fit, data) {
   data
 }
 
+# 1 and 2 standard deviations on both sides of the mean, rounded to a hundredth of the standard deviation or finer, so
+# that the labels show the cut points as they are used
+default_breaks <- function(x) {
+  round(mean(x) + c(-2, -1, 1, 2) * stats::sd(x), 2 - floor(log10(stats::sd(x))))
+}
+
 # The region of each value: a factor with the levels in order, also the empty ones
 modifier_regions <- function(x, breaks = NULL) {
   if (inherits(x, c("Date", "POSIXt", "difftime"))) {
@@ -151,8 +157,7 @@ modifier_regions <- function(x, breaks = NULL) {
   } else if (!numeric) {
     return(droplevels(as.factor(x)))
   } else {
-    # rounded to a hundredth of the standard deviation or finer, so that the labels show the cut points as they are used
-    breaks <- round(mean(x) + c(-2, -1, 1, 2) * stats::sd(x), 2 - floor(log10(stats::sd(x))))
+    breaks <- default_breaks(x)
   }
   breaks <- sort(breaks)
   text <- vapply(breaks, function(b) format(b, digits = 15), character(1))

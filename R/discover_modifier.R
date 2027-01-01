@@ -7,8 +7,8 @@
 #' @inheritParams refit_modifier
 #' @param formula The formula of the first model, with one `bart()` term and `(1 + treatment | clinic)`, such as
 #'   `y ~ bart(treatment + age + bmi) + (1 + treatment | clinic)`.
-#' @param data A data frame with one row per patient. Rows with missing values in the columns used are left out before
-#'   the split.
+#' @param data A data frame with one row per patient, or one row per visit if the formula has `(1 | patient)`. Rows with
+#'   missing values in the columns used are left out before the split. All visits of a patient go to the same part.
 #' @param candidates The names of the characteristics that can be chosen. They must be numeric, belong to the patients
 #'   and not to the clinics, be measured before the treatment, and be in `bart()`. If many patients share one value,
 #'   such as 0 pack-years, a curve may not be possible. Then the function stops before it fits a model.
@@ -73,6 +73,8 @@
 #' * Intervals for single points contained the truth in only 6% to 70% of cases close to a jump. You cannot see from
 #'   the curve whether there is a jump, so the function does not offer them.
 #'
+#' These numbers are for one row per patient.
+#'
 #' We did not test yes/no outcomes, fewer than 20 clinics, or treatments given to whole clinics.
 #'
 #' @return An object of class `bits_modifier`, as described in [refit_modifier()]. `mode` is `"clinic"`, `"patient"` or
@@ -128,7 +130,7 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
   if (!is.null(patient)) check_one_name(patient, names(data), "patient", "the columns of `data`")
 
   # everything that does not need the outcome is checked and fixed before the first model
-  design <- study_design(formula, data, treatment, group)
+  design <- study_design(formula, data, treatment, group, patient)
   check_one_name(treatment, design$predictors, "treatment", "the predictors in bart()")
   if (!is.character(candidates) || length(candidates) == 0 || anyDuplicated(candidates) ||
       !all(candidates %in% setdiff(design$predictors, treatment))) {
@@ -144,9 +146,9 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
   data <- data[complete, , drop = FALSE]
   check_infinite(data[used])
   if (nrow(data) == 0) stop("No row is without missing values.", call. = FALSE)
-  check_study(data, design$outcome, treatment, candidates, group, patient)
+  check_study(data, design, treatment, candidates, group, patient)
 
-  first <- split_rows(data, treatment, group, split, proportion, split_seed)
+  first <- split_rows(data, treatment, group, split, proportion, split_seed, if (design$visits) patient)
   part <- function(rows) {
     x <- data[rows, , drop = FALSE]
     factors <- vapply(x, is.factor, NA)
@@ -155,13 +157,19 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
   }
   discovery <- part(first)
   estimation <- if (split == "none") discovery else part(!first)
-  check_study(discovery, design$outcome, treatment, candidates, group, patient, "the part that chooses the modifier")
-  check_study(estimation, design$outcome, treatment, candidates, group, patient, "the part that estimates the curve")
+  check_study(discovery, design, treatment, candidates, group, patient, "the part that chooses the modifier")
+  check_study(estimation, design, treatment, candidates, group, patient, "the part that estimates the curve")
   arms <- table(as.character(estimation[[group]]), estimation[[treatment]])
   n_groups <- sum(rowSums(arms > 0) == 2)
   if (interval == "regional" && n_groups < 10) {
     stop("`interval = \"regional\"` needs at least 10 groups with both arms in the part that estimates ",
          "the curve. Here, there are ", n_groups, ". Fewer were not tested.", call. = FALSE)
+  }
+  n_patients <- if (design$visits) length(unique(estimation[[patient]])) else nrow(estimation)
+  per_group <- n_patients / length(unique(estimation[[group]]))
+  if (interval == "regional" && per_group < 10) {
+    warning("The intervals rest on only ", floor(10 * per_group) / 10, " patients per group on average. With fewer ",
+            "than 10, they were too narrow in a small simulation. See ?discover_modifier.", call. = FALSE)
   }
   # whatever is chosen, the second model must be possible. It is better to stop now than after the first model
   for (k in seq_along(candidates)) {
@@ -194,7 +202,7 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
     status <- second$status
   }
   new_modifier(c(clinic = "clinic", patient = "patient", none = "same")[[split]], modifier, ranking, second, design,
-               treatment, adjust, group, df, breaks, formula = paste(trimws(deparse(formula)), collapse = " "),
+               treatment, adjust, group, patient, df, breaks, formula = paste(trimws(deparse(formula)), collapse = " "),
                warnings = warnings, left_out = sum(!complete), estimation = estimation, discovery = discovery,
                reason = switch(split,
                                none = "the same data chose the modifier. See ?discover_modifier.",
@@ -206,8 +214,9 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
 }
 
 # Which rows choose the modifier. Whole groups, or patients within each group and arm. Where the number is not whole,
-# chance decides whether to round up or down. The random numbers of the user are not affected
-split_rows <- function(data, treatment, group, split, proportion, seed) {
+# chance decides whether to round up or down. The random numbers of the user are not affected. With `patient`, all rows
+# of a patient stay together
+split_rows <- function(data, treatment, group, split, proportion, seed, patient = NULL) {
   if (split == "none") return(rep(TRUE, nrow(data)))
   state <- random_state()
   on.exit(restore_random_state(state))
@@ -226,8 +235,14 @@ split_rows <- function(data, treatment, group, split, proportion, seed) {
     }
     return(groups %in% all[chosen])
   }
+  if (!is.null(patient)) {
+    ids <- as.character(data[[patient]])
+    once <- !duplicated(ids)
+    data <- data[once, , drop = FALSE]
+    groups <- groups[once]
+  }
   first <- logical(nrow(data))
   strata <- split(seq_len(nrow(data)), list(groups, as.numeric(data[[treatment]])), drop = TRUE)
   for (rows in strata) first[rows[some(length(rows))]] <- TRUE
-  first
+  if (is.null(patient)) first else first[match(ids, ids[once])]
 }

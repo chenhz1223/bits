@@ -185,7 +185,7 @@ test_that("formulas and data that the second model is not made for stop", {
   expect_error(design(y ~ trt + age), "one bart() term", fixed = TRUE)
   expect_error(design(y ~ bart(trt + age) + offset(bmi) + (1 + trt | clinic)), "offset()", fixed = TRUE)
   expect_equal(design(y ~ bart(trt + age) + bmi + (trt | clinic)),
-               list(outcome = "y", predictors = c("trt", "age"), outside = "bmi"))
+               list(outcome = "y", predictors = c("trt", "age"), outside = "bmi", visits = FALSE))
   expect_equal(design(y ~ bart(. - id - clinic) + (1 + trt | clinic))$predictors, c("trt", "age", "bmi", "site"))
 
   adjust <- function(formula) adjust_terms(formula, design(y ~ bart(trt + age + bmi) + site + (1 + trt | clinic)),
@@ -203,12 +203,13 @@ test_that("formulas and data that the second model is not made for stop", {
   expect_error(adjust(y ~ bmi), "without an outcome")
   expect_error(adjust(~ .), "instead of using a dot")
 
-  check <- function(d, modifier = "age", patient = "id") check_study(d, "y", "trt", modifier, "clinic", patient)
+  numeric <- list(outcome = "y", visits = FALSE)
+  check <- function(d, modifier = "age", patient = "id") check_study(d, numeric, "trt", modifier, "clinic", patient)
   expect_no_error(check(d))
   expect_error(check(transform(d, trt = trt + 1)), "0/1 column")
   expect_error(check(transform(d, y = as.numeric(y > 0))), "numeric outcome")
   expect_error(check(transform(d, trt = as.numeric(clinic) %% 2)), "must vary within groups")
-  expect_error(check(transform(d, id = 1)), "one row for each patient")
+  expect_error(check(transform(d, id = 1)), "add (1 | id) to the formula", fixed = TRUE)
   expect_error(check(d, "site"), "must be a number")
   expect_error(check(transform(d, age = as.numeric(clinic))), "characteristic of the patients")
 })
@@ -383,4 +384,97 @@ test_that("the plot shows the numbers of the result", {
   expect_match(labels$subtitle, "No intervals")
   expect_output(print(r), "Chosen in 180 patients in 6 groups")
   expect_output(print(summary(r)), "Second model converged: yes")
+})
+
+# 1 to 4 visits for each patient of trial(), with `week` as a predictor that changes between visits
+visits_trial <- function() {
+  d <- trial(240)
+  set.seed(8)
+  rows <- d[rep(seq_len(nrow(d)), sample(4, nrow(d), TRUE)), ]
+  rows$week <- rnorm(nrow(rows))
+  rows$y <- rows$y + rows$week + rnorm(nrow(rows))
+  rows[sample(nrow(rows)), ]
+}
+visits_formula <- y ~ bart(trt + age + bmi + site + week) + (1 + trt | clinic) + (1 | id)
+
+test_that("with several visits, the model has a patient term and each patient counts once", {
+  skip_on_cran()
+  d <- visits_trial()
+  r <- refit_modifier(small_fit(visits_formula, d), d, "trt", "age", "clinic", "id")
+  model <- direct_model(d, y ~ trt * splines::ns(age, 4) + bmi + site + week + (1 + trt | clinic) + (1 | id))
+  once <- d[!duplicated(d$id), ]
+  each <- effect(model, once)
+  region <- modifier_regions(once$age)
+  expect_equal(r$average_effect, mean(each), tolerance = 1e-5)
+  expect_equal(r$regions$change, as.vector(tapply(each - mean(each), region, mean)), tolerance = 1e-5)
+  expect_equal(r$regions$mean_value, as.vector(tapply(once$age, region, mean)))
+  expect_equal(r$regions$region, levels(region))
+  expect_equal(r$regions$patients, as.vector(table(region)))
+  expect_equal(sum(r$histogram$rows_0 + r$histogram$rows_1), nrow(once))
+  expect_equal(r$provenance$estimation, c(rows = nrow(d), patients = 240, groups = 12))
+  expect_match(r$provenance$second_model, "+ (1 + trt | clinic) + (1 | id)", fixed = TRUE)
+  expect_output(print(r), "patients_0")
+  # an empty text is an identifier like any other
+  empty <- d
+  empty$id <- ifelse(d$id == 1, "", d$id)
+  design <- study_design(visits_formula, d, "trt", "clinic", "id")
+  expect_equal(modifier_model(empty, design, "trt", "age", "clinic", "id", ~ bmi + site + week, 4, NULL)$regions$change,
+               r$regions$change, tolerance = 1e-5)
+  # a result that was saved with 0.7.0
+  old <- r
+  old$provenance$visits <- NULL
+  old$provenance$estimation <- c(rows = 240, groups = 12)
+  expect_output(print(old), "Estimated in 240 patients in 12 groups")
+  expect_output(print(r), paste("240 patients with", nrow(d), "rows in 12 groups"))
+})
+
+test_that("a split keeps the visits of a patient together, and intervals use the patient term", {
+  skip_on_cran()
+  d <- visits_trial()
+  for (split in c("clinic", "patient")) {
+    first <- split_rows(d, "trt", "clinic", split, 0.5, 1, "id")
+    expect_true(all(tapply(first, d$id, function(x) length(unique(x))) == 1))
+    # the same patients as if each had one row
+    once <- !duplicated(d$id)
+    expect_equal(first[once], split_rows(d[once, ], "trt", "clinic", split, 0.5, 1))
+  }
+  # 24 clinics with 8 or 9 patients on average, so that there is a warning
+  d <- d[d$id <= 200, ]
+  d$clinic <- factor(paste(d$clinic, d$id %% 2))
+  run <- function(...) {
+    discover_modifier(visits_formula, d, "trt", "age", "clinic", "id", split = "clinic", n_trees = 10,
+                      chains = 2, warmup = 50, draws = 50, cores = 1, breaks = c(50, 60, 70), ...)
+  }
+  capture.output(warned <- capture_warnings(r <- run(interval = "regional")))
+  expect_true(any(grepl("The intervals rest on only 8.* patients per group on average", warned)))
+  rows <- droplevels(d[!split_rows(d, "trt", "clinic", "clinic", 0.5, 1, "id"), ])
+  model <- direct_model(rows, y ~ trt * splines::ns(age, 4) + bmi + site + week + (1 + trt | clinic) + (1 | id))
+  once <- rows[!duplicated(rows$id), ]
+  basis <- predict(splines::ns(rows$age, 4), once$age)
+  g <- grep("^trt:", names(lme4::fixef(model)))
+  means <- do.call(rbind, lapply(split(seq_len(nrow(once)), modifier_regions(once$age, c(50, 60, 70))),
+                                 function(i) colMeans(basis[i, , drop = FALSE])))
+  a <- sweep(means, 2, colMeans(basis))
+  se <- unname(sqrt(rowSums((a %*% as.matrix(vcov(model))[g, g]) * a)))
+  expect_equal(r$modifier, "age")
+  expect_equal((r$regions$upper - r$regions$lower) / 2, 1.96 * se, tolerance = 1e-3)
+})
+
+test_that("visits stop if something changes within patients that must not, or the formula does not fit", {
+  d <- visits_trial()
+  design <- study_design(visits_formula, d, "trt", "clinic", "id")
+  expect_true(design$visits)
+  expect_error(study_design(visits_formula, d, "trt", "clinic"), "the only one apart from (1 | patient)", fixed = TRUE)
+  expect_error(study_design(y ~ bart(trt + age) + (1 + trt | clinic) + (1 + trt | id), d, "trt", "clinic", "id"),
+               "the only one apart from")
+  check <- function(d, modifier = "age") check_study(d, design, "trt", modifier, "clinic", "id")
+  expect_no_error(check(d))
+  expect_error(check(d, "week"), "`week` changes between the rows of a patient")
+  expect_error(check(transform(d, trt = rep(0:1, length.out = nrow(d)))), "`trt` changes")
+  expect_error(check(transform(d, clinic = factor(rep(1:12, length.out = nrow(d))))), "`clinic` changes")
+  expect_error(check(d[!duplicated(d$id), ]), "Remove (1 | id)", fixed = TRUE)
+  expect_error(check_study(d[!duplicated(d$id), ], design, "trt", "age", "clinic", "id", "one part"),
+               "No patient has several rows in one part")
+  expect_error(study_design(y ~ bart(. - clinic) + (1 + trt | clinic) + (1 | id), d, "trt", "clinic", "id"),
+               "`id` identifies the patients")
 })
