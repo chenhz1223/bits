@@ -8,9 +8,10 @@ vignette: >
 
 This guide uses `discover_modifier()` for two simulated trials. In the first, the treatment effect changes smoothly
 with age, and the result is useful. In the second, the effect jumps at age 65, and the curve is misleading. With real
-data, you would not know which of the two you have.
+data, you would not know which of the two you have. Two shorter examples show several visits per patient and a yes/no
+outcome.
 
-The code is not run when the package is installed. The output below comes from version 0.7.0. Models
+The code is not run when the package is installed. The output below comes from version 0.8.0. Models
 with groups can give slightly different numbers on another computer.
 
 ## The data
@@ -119,6 +120,69 @@ age 65, while the estimate rises gradually and is far too low for young patients
 In our simulation, intervals for single points close to a jump contained the truth in only 6% to 70% of cases. This is
 why `bits` gives intervals for regions only. **Do not read a cutoff for treatment from the curve.** If you expect a
 jump at a certain age, such as a limit in a guideline, choose `breaks` there before you see the data.
+
+## Several visits per patient
+
+Now each patient of the smooth trial has 1 to 4 visits, and the outcome changes a little over the weeks:
+
+```r
+d$patient <- seq_len(n)
+visits <- d[rep(1:n, sample(1:4, n, TRUE)), ]
+visits$week <- runif(nrow(visits), 0, 52)
+visits$y <- visits$y + 0.01 * visits$week + rnorm(nrow(visits))
+
+result <- discover_modifier(y ~ bart(treatment + age + bmi + sex + week) + (1 + treatment | clinic) + (1 | patient),
+                            visits, treatment = "treatment", candidates = c("age", "bmi"), group = "clinic",
+                            patient = "patient", split = "clinic", interval = "regional")
+```
+
+Two things are new: the term `(1 | patient)` in the formula and the argument `patient`. Without the term, the model
+would take the visits of one patient for different patients, and the intervals would be too narrow. `week` changes
+between visits, so it can be a predictor but not a candidate.
+
+```
+Change of the effect in each region, compared with the average effect of 0.392:
+       region patients_0 patients_1 change  lower  upper
+   up to 39.4          7          6  1.457  0.270  2.644
+ 39.4 to 49.7         39         26  0.103 -0.314  0.521
+ 49.7 to 70.3        180        165 -0.261 -0.391 -0.130
+ 70.3 to 80.6         47         18  0.654  0.219  1.088
+   above 80.6          6          6  1.820  0.668  2.972
+```
+
+The table counts patients and not visits. The patients, the clinics and the true changes are the same as before. The
+extra noise of each visit makes the intervals 17% to 21% wider. All five contain the truth here.
+
+## A yes/no outcome
+
+For the last example, the smooth trial only records whether `y` is above 1. This happened to 28% of the patients:
+
+```r
+d$event <- as.numeric(d$y > 1)
+result <- discover_modifier(event ~ bart(treatment + age + bmi + sex) + (1 + treatment | clinic), d,
+                            treatment = "treatment", candidates = c("age", "bmi"),
+                            group = "clinic", split = "clinic")
+```
+
+`bits` chose age again. The curve now shows the change of the risk difference. In the clinics that estimate, the
+treatment raised the risk by 14 percentage points on average. In truth, it was 13. The changes around this average are:
+
+| Age | Truth | Estimate |
+|---|---|---|
+| up to 39.4 | 0.57 | 0.32 |
+| 39.4 to 49.7 | 0.08 | -0.03 |
+| 49.7 to 70.3 | -0.08 | -0.04 |
+| 70.3 to 80.6 | 0.19 | 0.12 |
+| above 80.6 | 0.31 | 0.35 |
+
+So for patients up to 39.4 years, the estimate is 32 percentage points above the average, and the truth is 57 above.
+
+* There are no intervals, because they were not reliable in our simulation. So the table does not show how uncertain the
+  estimates are. With 13 patients in the first region, they are very uncertain.
+* The effect on `y` is the same for a patient of 35 and one of 85 years. But without the treatment, the risk is 2% at
+  age 35 and 59% at age 85. So the treatment raises it by 75 percentage points at age 35, but only by 41 at age 85,
+  because a risk cannot go above 100%. `bits` scores interactions on another scale, which has no such limit.
+  `?refit_modifier` explains it.
 
 ## What you can report
 
