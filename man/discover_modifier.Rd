@@ -67,8 +67,9 @@ looking at the result.}
 \item{breaks}{The cut points between the regions, as in \code{\link[=treatment_support]{treatment_support()}}.}
 
 \item{interval}{\code{"none"}, or \code{"regional"} for 95\% confidence intervals of the average change in each region. These
-need \code{split = "clinic"} and at least 10 groups with both arms in the part that estimates, because fewer were not
-tested. There are never intervals for single points of the curve.}
+need a numeric outcome, \code{split = "clinic"} and at least 10 groups with both arms in the part that estimates,
+because fewer were not tested. With several visits, all groups in this part also need at least 15
+patients on average. There are never intervals for single points of the curve.}
 
 \item{...}{Other settings of \code{\link[=fit_interaction]{fit_interaction()}}, such as \code{n_trees} or \code{cores}.}
 }
@@ -120,6 +121,24 @@ chosen in this share of the datasets, for a U-shape and without or with correlat
 }
 
 
+With several visits or a yes/no outcome, a strong change and correlated predictors, the right one of six (visits) or
+eight (yes/no) candidates was chosen in this share of 100 datasets per setting. For yes/no outcomes, the ranges are
+over 10\%, 30\% and 50\% events:\tabular{lllll}{
+   Data \tab Patients \tab Change \tab \code{"none"} \tab \code{"clinic"} \cr
+   Visits \tab 200 \tab Line, U-shape \tab 78\%, 65\% \tab 58\%, 43\% \cr
+   Visits \tab 400 \tab Line, U-shape \tab 97\%, 89\% \tab 86\%, 66\% \cr
+   Yes/no \tab 400 \tab Line \tab 71\% to 87\% \tab 47\% to 72\% \cr
+   Yes/no \tab 400 \tab U-shape \tab 49\% to 65\% \tab 26\% to 38\% \cr
+   Yes/no \tab 1,000 \tab Line \tab 91\% to 99\% \tab 75\% to 96\% \cr
+   Yes/no \tab 1,000 \tab U-shape \tab 90\% to 96\% \tab 70\% to 73\% \cr
+}
+
+
+\strong{Yes/no outcomes: a characteristic with a strong effect of its own is chosen more often.} In our simulation, such a
+characteristic did not change the treatment effect on the probit scale, but was still chosen in 33\% to 63\% of the
+datasets. By chance, it would be 12.5\%. The risk difference can change with it all the same, see \code{\link[=refit_modifier]{refit_modifier()}}.
+We tested this choice with at least 10\% events. With fewer, be careful with the choice and the curve.
+
 \strong{What the intervals say.} \code{interval = "regional"} gives the estimate plus and minus 1.96 standard errors, for the
 average change of the patients in a region compared with the average effect. It says nothing about a single patient,
 and all intervals together contain the truth less often than each one. A region without patients in one arm has
@@ -137,9 +156,24 @@ be too narrow. In a small extra test, 87\% contained the truth with 4 patients p
 the curve whether there is a jump, so the function does not offer them.
 }
 
-These numbers are for one row per patient.
+These numbers are for one row per patient and a numeric outcome.
 
-We did not test yes/no outcomes, fewer than 20 clinics, or treatments given to whole clinics.
+\strong{Intervals with several visits.} We tested 1 to 7 visits per patient and 10 clinics that estimate.
+\itemize{
+\item With the right characteristic and 20 or 50 patients per clinic on average, 92\% to 96\% of the intervals of each
+region contained the truth for lines and U-shapes. With 10 patients per clinic, it was 91\% to 96\%. For the outer
+regions, it stayed unclear whether this meets our limit of 90\%. So the function needs 15 patients. We chose this
+number between the tested ones and did not test it.
+\item When \code{bits} had chosen, it was 93\% to 95\% on average over the regions with 20 patients per clinic.
+\item In the worst region, only 81\% contained the truth for thresholds, and 88\% for curves that level off.
+}
+
+\strong{No intervals for yes/no outcomes.} We tested them for risk differences, with 5\% to 50\% events and 400 to 2,000
+patients, before a choice by \code{bits}. Our rule was that 90\% to 98\% contain the truth in each region of every setting
+with lines and U-shapes. No share of events met it. With 5\% events, only 70\% contained the truth in the worst region,
+and with 10\% events 82\%. With 20\% or more events, it was 88\% to 99.8\%. So the function gives only the curve.
+
+We did not test fewer than 20 clinics, or treatments given to whole clinics.
 }
 \examples{
 \dontshow{if (interactive()) withAutoprint(\{ # examplesIf}

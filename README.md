@@ -127,7 +127,7 @@ plot(by_age)
 
 These are estimates without intervals, and strong changes often look too small. They are effects of the treatment only if the design of the study supports that. The guide above has a full example.
 
-`discover_modifier()` goes one step further, for a numeric outcome and one row per patient. Some clinics choose the characteristic, and a linear mixed model with a smooth curve estimates the change in the others:
+`discover_modifier()` goes one step further, for a numeric or 0/1 outcome. Some clinics choose the characteristic, and a linear mixed model with a smooth curve estimates the change in the others:
 
 ```r
 result <- discover_modifier(y ~ bart(treatment + age + bmi) + (1 + treatment | clinic), d, "treatment",
@@ -136,7 +136,11 @@ result
 plot(result)
 ```
 
-We compared this curve with that of the trees in a simulation, with a known characteristic and all 20 clinics. For U-shaped changes, its error was 33% to 64% smaller. For sudden jumps, it was 7% to 98% larger, and when nothing changed the effect, 77% to 167% larger. After a split by clinic, the curve is less precise, because it uses only some of the clinics. `interval = "regional"` adds 95% confidence intervals for the average change in each region. On average over the regions, 91% to 98% of them contained the truth, depending on the setting. `refit_modifier()` estimates the same curve for a fit that you already have, always without intervals. The guide [How does a treatment effect change with one characteristic?](vignettes/modifier.Rmd) shows an example in which the curve is useful and one in which it is misleading.
+We compared this curve with that of the trees in a simulation, with a known characteristic and all 20 clinics. For U-shaped changes, its error was 33% to 64% smaller. For sudden jumps, it was 7% to 98% larger, and when nothing changed the effect, 77% to 167% larger. After a split by clinic, the curve is less precise, because it uses only some of the clinics. `interval = "regional"` adds 95% confidence intervals for the average change in each region. On average over the regions, 91% to 98% of them contained the truth, depending on the setting. These numbers are for a numeric outcome and one row per patient.
+
+For several visits per patient, add `(1 | patient)` to the formula and name the column in `patient`. For a 0/1 outcome, with one row per patient, the curve shows the change of the risk difference. It has no intervals, because they did not pass our simulation. A characteristic with a strong effect of its own on a 0/1 outcome is chosen more often, even if it does not change the treatment effect on the scale of `bits`. `?discover_modifier` has the numbers for both.
+
+`refit_modifier()` estimates the same curve for a fit that you already have, always without intervals. The guide [How does a treatment effect change with one characteristic?](vignettes/modifier.Rmd) shows an example in which the curve is useful and one in which it is misleading.
 
 ## Which pairs compete for first place?
 

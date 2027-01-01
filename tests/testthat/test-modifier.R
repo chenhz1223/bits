@@ -185,7 +185,7 @@ test_that("formulas and data that the second model is not made for stop", {
   expect_error(design(y ~ trt + age), "one bart() term", fixed = TRUE)
   expect_error(design(y ~ bart(trt + age) + offset(bmi) + (1 + trt | clinic)), "offset()", fixed = TRUE)
   expect_equal(design(y ~ bart(trt + age) + bmi + (trt | clinic)),
-               list(outcome = "y", predictors = c("trt", "age"), outside = "bmi", visits = FALSE))
+               list(outcome = "y", predictors = c("trt", "age"), outside = "bmi", visits = FALSE, yes_no = FALSE))
   expect_equal(design(y ~ bart(. - id - clinic) + (1 + trt | clinic))$predictors, c("trt", "age", "bmi", "site"))
 
   adjust <- function(formula) adjust_terms(formula, design(y ~ bart(trt + age + bmi) + site + (1 + trt | clinic)),
@@ -203,11 +203,13 @@ test_that("formulas and data that the second model is not made for stop", {
   expect_error(adjust(y ~ bmi), "without an outcome")
   expect_error(adjust(~ .), "instead of using a dot")
 
-  numeric <- list(outcome = "y", visits = FALSE)
+  numeric <- list(outcome = "y", visits = FALSE, yes_no = FALSE)
   check <- function(d, modifier = "age", patient = "id") check_study(d, numeric, "trt", modifier, "clinic", patient)
   expect_no_error(check(d))
   expect_error(check(transform(d, trt = trt + 1)), "0/1 column")
-  expect_error(check(transform(d, y = as.numeric(y > 0))), "numeric outcome")
+  expect_error(check(transform(d, y = as.character(y))), "numeric outcome")
+  expect_error(check(transform(d, y = 2)), "`y` has only one value")
+  expect_error(check(transform(d, y = 1 + (y > 3))), "Code a yes/no outcome as 0 and 1")
   expect_error(check(transform(d, trt = as.numeric(clinic) %% 2)), "must vary within groups")
   expect_error(check(transform(d, id = 1)), "add (1 | id) to the formula", fixed = TRUE)
   expect_error(check(d, "site"), "must be a number")
@@ -387,8 +389,8 @@ test_that("the plot shows the numbers of the result", {
 })
 
 # 1 to 4 visits for each patient of trial(), with `week` as a predictor that changes between visits
-visits_trial <- function() {
-  d <- trial(240)
+visits_trial <- function(n = 240) {
+  d <- trial(n)
   set.seed(8)
   rows <- d[rep(seq_len(nrow(d)), sample(4, nrow(d), TRUE)), ]
   rows$week <- rnorm(nrow(rows))
@@ -438,15 +440,14 @@ test_that("a split keeps the visits of a patient together, and intervals use the
     once <- !duplicated(d$id)
     expect_equal(first[once], split_rows(d[once, ], "trt", "clinic", split, 0.5, 1))
   }
-  # 24 clinics with 8 or 9 patients on average, so that there is a warning
-  d <- d[d$id <= 200, ]
+  # 24 clinics with about 20 patients
+  d <- visits_trial(480)
   d$clinic <- factor(paste(d$clinic, d$id %% 2))
   run <- function(...) {
     discover_modifier(visits_formula, d, "trt", "age", "clinic", "id", split = "clinic", n_trees = 10,
                       chains = 2, warmup = 50, draws = 50, cores = 1, breaks = c(50, 60, 70), ...)
   }
-  capture.output(warned <- capture_warnings(r <- run(interval = "regional")))
-  expect_true(any(grepl("The intervals rest on only 8.* patients per group on average", warned)))
+  r <- quiet(run(interval = "regional"))
   rows <- droplevels(d[!split_rows(d, "trt", "clinic", "clinic", 0.5, 1, "id"), ])
   model <- direct_model(rows, y ~ trt * splines::ns(age, 4) + bmi + site + week + (1 + trt | clinic) + (1 | id))
   once <- rows[!duplicated(rows$id), ]
@@ -458,6 +459,22 @@ test_that("a split keeps the visits of a patient together, and intervals use the
   se <- unname(sqrt(rowSums((a %*% as.matrix(vcov(model))[g, g]) * a)))
   expect_equal(r$modifier, "age")
   expect_equal((r$regions$upper - r$regions$lower) / 2, 1.96 * se, tolerance = 1e-3)
+})
+
+test_that("intervals need enough patients per group", {
+  skip_on_cran()
+  # 24 clinics with 10 patients on average, and several visits
+  d <- visits_trial()
+  d$clinic <- factor(paste(d$clinic, d$id %% 2))
+  expect_error(small_discovery(d, formula = visits_formula, patient = "id", interval = "regional"),
+               "at least 15 patients per group on average in the part that estimates the curve. Here, there are")
+  # one row per patient, 24 clinics with 8 or 9 patients
+  d <- trial(204)
+  d$clinic <- factor(rep(1:24, each = 9)[seq_len(nrow(d))])
+  capture.output(warned <- capture_warnings(
+    discover_modifier(trial_formula, d, "trt", "age", "clinic", split = "clinic", interval = "regional", n_trees = 10,
+                      chains = 2, warmup = 50, draws = 50, cores = 1)))
+  expect_true(any(grepl("The intervals rest on only [89].* patients per group on average", warned)))
 })
 
 test_that("visits stop if something changes within patients that must not, or the formula does not fit", {
@@ -477,4 +494,41 @@ test_that("visits stop if something changes within patients that must not, or th
                "No patient has several rows in one part")
   expect_error(study_design(y ~ bart(. - clinic) + (1 + trt | clinic) + (1 | id), d, "trt", "clinic", "id"),
                "`id` identifies the patients")
+})
+
+test_that("a yes/no outcome gives risk differences without intervals", {
+  skip_on_cran()
+  d <- trial(720)
+  d$clinic <- factor(rep(1:24, each = 30))
+  d$y <- as.numeric(d$y > 3.5)
+  r <- refit_modifier(small_fit(data = d), d, "trt", "age", "clinic", "id")
+  model <- direct_model(d)
+  each <- effect(model, d)
+  expect_equal(r$average_effect, mean(each), tolerance = 1e-5)
+  expect_equal(r$regions$change, as.vector(tapply(each - mean(each), modifier_regions(d$age), mean)), tolerance = 1e-5)
+  expect_equal(r$provenance$estimation, c(rows = 720, patients = 720, groups = 24, events = sum(d$y)))
+  expect_output(print(r), "compared with the average risk difference of")
+  expect_output(print(r), paste("720 patients in 24 groups,", sum(d$y), "with the event"))
+  # TRUE and FALSE are the same as 1 and 0
+  yes <- transform(d, y = y == 1)
+  expect_equal(modifier_model(yes, study_design(trial_formula, yes, "trt", "clinic"), "trt", "age", "clinic", NULL,
+                              ~ bmi + site, 4, NULL)$curve, r$curve)
+
+  expect_output(print(small_discovery(d)), "No intervals: they were not reliable for yes/no outcomes")
+  expect_error(small_discovery(d, interval = "regional"), "no intervals for yes/no outcomes")
+  expect_error(small_discovery(d, "patient", interval = "regional"), "no intervals for yes/no outcomes")
+})
+
+test_that("yes/no outcomes with several visits, or without events in one part, stop", {
+  d <- visits_trial()
+  d$y <- as.numeric(d$y > 3)
+  design <- study_design(visits_formula, d, "trt", "clinic", "id")
+  expect_true(design$yes_no)
+  expect_error(check_study(d, design, "trt", "age", "clinic", "id"), "several visits per patient are not tested")
+  design <- study_design(trial_formula, d, "trt", "clinic", "id")
+  expect_error(check_study(d, design, "trt", "age", "clinic", "id"), "several visits per patient are not tested")
+  d <- trial()
+  first <- split_rows(d, "trt", "clinic", "clinic", 0.5, 1)
+  d$y <- as.numeric(d$y > 3 & first)
+  expect_error(small_discovery(d), "only one value in the part that estimates the curve")
 })

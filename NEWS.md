@@ -1,6 +1,7 @@
 # bits (development version)
 
-* `refit_modifier()` and `discover_modifier()` now work with several visits per patient. Add `(1 | patient)` to the formula and name the column in `patient`. The group, the treatment and the modifier must stay the same over all visits of a patient. Each patient counts once in all averages, however many visits there are, and a split keeps all visits of a patient together.
+* `refit_modifier()` and `discover_modifier()` now work with several visits per patient. Add `(1 | patient)` to the formula and name the column in `patient`. The group, the treatment and the modifier must stay the same over all visits of a patient. Each patient counts once in all averages, however many visits there are, and a split keeps all visits of a patient together. Intervals need at least 15 patients per group on average. We tested 10, which was not clearly enough, and 20, which was.
+* Both functions also work with a 0/1 outcome and one row per patient. The curve then shows the change of the risk difference, while `bits` scores interactions on the probit scale. `?refit_modifier` explains when the two can disagree. There are no intervals for yes/no outcomes, because they did not pass our simulation.
 * In both functions, the column named in `patient` can no longer be a predictor in `bart()`. Before, `bart(.)` could include it without a message.
 * `discover_modifier()` warns if the intervals rest on fewer than 10 patients per group on average.
 

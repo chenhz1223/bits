@@ -23,8 +23,9 @@
 #' @param split_seed,fit_seed Whole numbers that fix the split and the first model. Choose them once. Do not try several
 #'   and keep the nicest result.
 #' @param interval `"none"`, or `"regional"` for 95% confidence intervals of the average change in each region. These
-#'   need `split = "clinic"` and at least 10 groups with both arms in the part that estimates, because fewer were not
-#'   tested. There are never intervals for single points of the curve.
+#'   need a numeric outcome, `split = "clinic"` and at least 10 groups with both arms in the part that estimates,
+#'   because fewer were not tested. With several visits, all groups in this part also need at least 15
+#'   patients on average. There are never intervals for single points of the curve.
 #' @param ... Other settings of [fit_interaction()], such as `n_trees` or `cores`.
 #'
 #' @details
@@ -57,6 +58,24 @@
 #' | Weak | 1,000 | 95%, 91% | 72%, 73% | 78%, 70% |
 #' | Strong | 1,000 | 100%, 100% | 100%, 97% | 99%, 100% |
 #'
+#' With several visits or a yes/no outcome, a strong change and correlated predictors, the right one of six (visits) or
+#' eight (yes/no) candidates was chosen in this share of 100 datasets per setting. For yes/no outcomes, the ranges are
+#' over 10%, 30% and 50% events:
+#'
+#' | Data | Patients | Change | `"none"` | `"clinic"` |
+#' |---|---|---|---|---|
+#' | Visits | 200 | Line, U-shape | 78%, 65% | 58%, 43% |
+#' | Visits | 400 | Line, U-shape | 97%, 89% | 86%, 66% |
+#' | Yes/no | 400 | Line | 71% to 87% | 47% to 72% |
+#' | Yes/no | 400 | U-shape | 49% to 65% | 26% to 38% |
+#' | Yes/no | 1,000 | Line | 91% to 99% | 75% to 96% |
+#' | Yes/no | 1,000 | U-shape | 90% to 96% | 70% to 73% |
+#'
+#' **Yes/no outcomes: a characteristic with a strong effect of its own is chosen more often.** In our simulation, such a
+#' characteristic did not change the treatment effect on the probit scale, but was still chosen in 33% to 63% of the
+#' datasets. By chance, it would be 12.5%. The risk difference can change with it all the same, see [refit_modifier()].
+#' We tested this choice with at least 10% events. With fewer, be careful with the choice and the curve.
+#'
 #' **What the intervals say.** `interval = "regional"` gives the estimate plus and minus 1.96 standard errors, for the
 #' average change of the patients in a region compared with the average effect. It says nothing about a single patient,
 #' and all intervals together contain the truth less often than each one. A region without patients in one arm has
@@ -73,9 +92,23 @@
 #' * Intervals for single points contained the truth in only 6% to 70% of cases close to a jump. You cannot see from
 #'   the curve whether there is a jump, so the function does not offer them.
 #'
-#' These numbers are for one row per patient.
+#' These numbers are for one row per patient and a numeric outcome.
 #'
-#' We did not test yes/no outcomes, fewer than 20 clinics, or treatments given to whole clinics.
+#' **Intervals with several visits.** We tested 1 to 7 visits per patient and 10 clinics that estimate.
+#'
+#' * With the right characteristic and 20 or 50 patients per clinic on average, 92% to 96% of the intervals of each
+#'   region contained the truth for lines and U-shapes. With 10 patients per clinic, it was 91% to 96%. For the outer
+#'   regions, it stayed unclear whether this meets our limit of 90%. So the function needs 15 patients. We chose this
+#'   number between the tested ones and did not test it.
+#' * When `bits` had chosen, it was 93% to 95% on average over the regions with 20 patients per clinic.
+#' * In the worst region, only 81% contained the truth for thresholds, and 88% for curves that level off.
+#'
+#' **No intervals for yes/no outcomes.** We tested them for risk differences, with 5% to 50% events and 400 to 2,000
+#' patients, before a choice by `bits`. Our rule was that 90% to 98% contain the truth in each region of every setting
+#' with lines and U-shapes. No share of events met it. With 5% events, only 70% contained the truth in the worst region,
+#' and with 10% events 82%. With 20% or more events, it was 88% to 99.8%. So the function gives only the curve.
+#'
+#' We did not test fewer than 20 clinics, or treatments given to whole clinics.
 #'
 #' @return An object of class `bits_modifier`, as described in [refit_modifier()]. `mode` is `"clinic"`, `"patient"` or
 #'   `"same"`, and `ranking` has one row per candidate:
@@ -108,10 +141,6 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
   if (!identical(interval, "none") && !identical(interval, "regional")) {
     stop("`interval` must be \"none\" or \"regional\". Intervals for single points of the curve were wrong near jumps ",
          "in our simulation, so there are none.", call. = FALSE)
-  }
-  if (interval == "regional" && split != "clinic") {
-    stop("`interval = \"regional\"` needs `split = \"clinic\"`. With other splits, the same patients or groups choose ",
-         "the modifier and estimate the curve.", call. = FALSE)
   }
   if (!is.data.frame(data)) stop("`data` must be a data frame.", call. = FALSE)
   check_positive(proportion, "proportion", below = 1)
@@ -148,6 +177,15 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
   if (nrow(data) == 0) stop("No row is without missing values.", call. = FALSE)
   check_study(data, design, treatment, candidates, group, patient)
 
+  if (interval == "regional" && design$yes_no) {
+    stop("There are no intervals for yes/no outcomes. In our simulation, they were not reliable enough. ",
+         "See ?discover_modifier.", call. = FALSE)
+  }
+  if (interval == "regional" && split != "clinic") {
+    stop("`interval = \"regional\"` needs `split = \"clinic\"`. With other splits, the same patients or groups choose ",
+         "the modifier and estimate the curve.", call. = FALSE)
+  }
+
   first <- split_rows(data, treatment, group, split, proportion, split_seed, if (design$visits) patient)
   part <- function(rows) {
     x <- data[rows, , drop = FALSE]
@@ -167,6 +205,11 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
   }
   n_patients <- if (design$visits) length(unique(estimation[[patient]])) else nrow(estimation)
   per_group <- n_patients / length(unique(estimation[[group]]))
+  if (interval == "regional" && design$visits && per_group < 15) {
+    stop("With several visits, `interval = \"regional\"` needs at least 15 patients per group on average in the part ",
+         "that estimates the curve. Here, there are ", floor(10 * per_group) / 10, ". Use `interval = \"none\"` for ",
+         "the curve alone.", call. = FALSE)
+  }
   if (interval == "regional" && per_group < 10) {
     warning("The intervals rest on only ", floor(10 * per_group) / 10, " patients per group on average. With fewer ",
             "than 10, they were too narrow in a small simulation. See ?discover_modifier.", call. = FALSE)
@@ -207,7 +250,9 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
                reason = switch(split,
                                none = "the same data chose the modifier. See ?discover_modifier.",
                                patient = "the same groups chose the modifier. See ?discover_modifier.",
-                               clinic = "use `interval = \"regional\"` for intervals of the regions."),
+                               clinic = if (design$yes_no) {
+                                 "they were not reliable for yes/no outcomes. See ?discover_modifier."
+                               } else "use `interval = \"regional\"` for intervals of the regions."),
                interval = interval,
                settings = list(split = split, proportion = proportion, split_seed = split_seed, fit_seed = fit_seed),
                status = status)

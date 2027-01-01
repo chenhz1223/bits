@@ -2,8 +2,8 @@
 # used by refit_modifier() and discover_modifier(). The parts of the package that score interactions do not use it
 
 # What a formula says about the study, or an error if the second model does not fit to it. `data` is needed for a `.`.
-# Gives the names of the outcome and the predictors in the trees, the terms outside bart() as text, and whether the
-# formula has a term for patients with several visits
+# Gives the names of the outcome and the predictors in the trees, the terms outside bart() as text, whether the formula
+# has a term for patients with several visits, and whether the outcome is yes/no
 study_design <- function(formula, data, treatment, group, patient = NULL) {
   if (!inherits(formula, "formula") || length(formula) != 3) {
     stop("`formula` must be a formula with an outcome, such as y ~ bart(treatment + age) + (1 + treatment | clinic).",
@@ -39,9 +39,12 @@ study_design <- function(formula, data, treatment, group, patient = NULL) {
   if (!is.null(patient) && patient %in% predictors) {
     stop("`", patient, "` identifies the patients, so it cannot be a predictor. Remove it from bart().", call. = FALSE)
   }
-  list(outcome = column_names(paste(deparse(formula[[2]], backtick = TRUE), collapse = " ")),
+  outcome <- column_names(paste(deparse(formula[[2]], backtick = TRUE), collapse = " "))
+  y <- data[[outcome]]
+  list(outcome = outcome,
        predictors = predictors,
-       outside = labels[!is_group & !is_bart], visits = visits)
+       outside = labels[!is_group & !is_bart], visits = visits,
+       yes_no = (is.numeric(y) || is.logical(y)) && all(y %in% c(0, 1, NA)))
 }
 
 # a column name as it is written in a formula
@@ -84,14 +87,23 @@ check_study <- function(data, design, treatment, modifiers, group, patient, rows
   if (!(is.numeric(arm) || is.logical(arm)) || !setequal(arm, c(0, 1))) {
     stop("`treatment` must be a 0/1 column with both arms in ", rows, ".", call. = FALSE)
   }
-  if (!is.numeric(data[[outcome]]) || all(data[[outcome]] %in% 0:1)) {
-    stop("The second model needs a numeric outcome. It is not tested for yes/no outcomes.", call. = FALSE)
+  if (!is.numeric(data[[outcome]]) && !design$yes_no) {
+    stop("The second model needs a numeric outcome, or a yes/no outcome with the values 0 and 1.", call. = FALSE)
+  }
+  several <- !is.null(patient) && anyDuplicated(data[[patient]]) > 0
+  if (design$yes_no && (design$visits || several)) {
+    stop("Yes/no outcomes with several visits per patient are not tested.", call. = FALSE)
+  }
+  if (length(unique(data[[outcome]])) == 1) {
+    stop("`", outcome, "` has only one value in ", rows, ".", call. = FALSE)
+  }
+  if (!design$yes_no && length(unique(data[[outcome]])) == 2) {
+    stop("`", outcome, "` has only two values in ", rows, ". Code a yes/no outcome as 0 and 1.", call. = FALSE)
   }
   groups <- as.character(data[[group]])
   if (!any(tapply(arm, groups, function(x) length(unique(x)) == 2))) {
     stop("The treatment must vary within groups. Here, each value of `", group, "` has only one arm.", call. = FALSE)
   }
-  several <- !is.null(patient) && anyDuplicated(data[[patient]]) > 0
   if (several && !design$visits) {
     stop("Some patients have several rows. If these are visits, add (1 | ", as_term(patient), ") to the formula of ",
          "the first model. Without it, each visit counts as a different patient.", call. = FALSE)
@@ -129,8 +141,8 @@ check_infinite <- function(data) {
 # The effect of the treatment at the modifier z is b0 + B(z) g, with a natural spline B. The curve is this effect
 # minus its average over the rows. So b0 cancels, and only the coefficients g of the products of treatment and spline
 # are needed. With `intervals`, the regions get 95% intervals. Only discover_modifier() asks for them, after a split
-# by group. A patient with several visits counts once in all averages and in the regions, but each visit is a row of the
-# model
+# by group. For a yes/no outcome, the same model for 0 and 1 gives risk differences. A patient with several visits
+# counts once in all averages and in the regions, but each visit is a row of the model
 modifier_model <- function(data, design, treatment, modifier, group, patient, adjust, df, breaks, intervals = FALSE) {
   z <- as.numeric(data[[modifier]])
   arm <- as.numeric(data[[treatment]])
@@ -319,8 +331,10 @@ print.bits_modifier <- function(x, digits = 3, ...) {
   }
   if (!is.null(x$modifier) && is.null(x$curve)) cat("\n", sub("^n", "N", x$status), ".\n", sep = "")
   if (!is.null(x$curve)) {
-    cat("\nChange of the effect in each region, compared with the average effect of ",
-        format(x$average_effect, digits = digits), ":\n", sep = "")
+    effect <- if (isTRUE(about$yes_no)) "risk difference" else "effect"
+    cat("\nChange of the ", effect, " in each region, compared with the average ", effect, " of ",
+        format(x$average_effect, digits = digits), if (isTRUE(about$yes_no)) "\n(0.1 is 10 percentage points)", ":\n",
+        sep = "")
     shown <- as.data.frame(unclass(x$regions), stringsAsFactors = FALSE)
     counts <- if (isTRUE(about$visits)) c("patients_0", "patients_1") else c("rows_0", "rows_1")
     columns <- c("region", counts, "change", "lower", "upper")
@@ -357,7 +371,7 @@ stage_lines <- function(about) {
     # results of version 0.7.0 have no count of patients, because each had one row
     patients <- if ("patients" %in% names(n)) n[["patients"]] else n[["rows"]]
     paste0(patients, " patients", if (isTRUE(about$visits)) paste0(" with ", n[["rows"]], " rows"), " in ",
-           n[["groups"]], " groups")
+           n[["groups"]], " groups", if (isTRUE(about$yes_no)) paste0(", ", n[["events"]], " with the event"))
   }
   c(if (!is.null(about$discovery)) paste0("Chosen in ", size(about$discovery)),
     if (!is.null(about$estimation)) paste0("Estimated in ", size(about$estimation)))
@@ -391,7 +405,7 @@ print.summary.bits_modifier <- function(x, digits = 3, ...) {
 plot.bits_modifier <- function(x, ...) {
   if (is.null(x$curve)) stop("There is no curve to plot. ", x$status, ".", call. = FALSE)
   about <- x$provenance
-  panels <- c("Change of the effect", "Patients per arm")
+  panels <- c(if (isTRUE(about$yes_no)) "Change of the risk difference" else "Change of the effect", "Patients per arm")
   panel <- function(i) factor(panels[i], levels = panels)
   curve <- data.frame(x$curve, panel = panel(1))
   # the parts outside the range of both arms are dashed, and join the solid line

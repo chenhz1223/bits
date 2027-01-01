@@ -17,8 +17,8 @@ refit_modifier(
 )
 }
 \arguments{
-\item{fit}{The result of \code{\link[=fit_interaction]{fit_interaction()}}, with a numeric outcome and \code{(1 + treatment | clinic)} as its group
-term. For several visits per patient, \code{(1 | patient)} must be there too.}
+\item{fit}{The result of \code{\link[=fit_interaction]{fit_interaction()}}, with a numeric or 0/1 outcome and \code{(1 + treatment | clinic)} as its
+group term. For several visits per patient, \code{(1 | patient)} must be there too.}
 
 \item{data}{The data that the model was fitted to, with the same rows in the same order.}
 
@@ -84,6 +84,14 @@ the modifier must stay the same over all visits of a patient, but other predicto
 the model, but each patient counts once in the average effect, the regions, their averages and the plot, however many
 visits there are.
 
+\strong{Yes/no outcomes.} The outcome must be 0 or 1, with one row per patient. The second model is the same linear mixed
+model, so the curve shows the change of the risk difference: 0.1 means that the treatment changes the risk by 10
+percentage points more than on average. \code{bits} scores interactions on another scale, the probit scale. The two can
+disagree. If a characteristic raises the risk itself, the same treatment effect on the probit scale means a larger
+risk difference where the risk is close to 50\% than where it is close to 0\% or 100\%. So the curve can change although
+the first model sees no interaction. The model does not know that a risk is between 0 and 1, so the ends of a steep
+curve can show changes that are not possible.
+
 \strong{How good is the curve?} We compared it with the curve of the trees in simulated datasets with 20 clinics and 400
 or 1,000 patients, in which one known characteristic changed the effect. For strong U-shapes, the average error was
 58\% to 64\% smaller, and the change had 98\% to 100\% of its true size in the median dataset, instead of 31\% to 67\%.
@@ -91,14 +99,20 @@ For straight lines, the error was 12\% to 53\% smaller. For curves that level of
 smaller. But when nothing changed the effect, the error was 77\% to 167\% larger than that of the trees. So the curve
 can show a change where there is none.
 
+With several visits or a yes/no outcome, we did not compare the curve with the trees. For strong U-shapes of a known
+characteristic, the change had 98\% to 101\% of its true size in the median dataset with several visits, and 92\% to
+101\% with a yes/no outcome. This used 10 of the 20 clinics. When \code{bits} had first chosen the characteristic in the
+other clinics, sometimes the wrong one, it was less. With several visits, it was 32\% with 200 patients and 75\% with
+400. With a yes/no outcome, it was 23\% to 32\% with 400 patients and 78\% to 89\% with 1,000.
+
 \strong{What does it cost to use the same data twice?} In simulated datasets in which no characteristic changed the
 effect, the same data chose the characteristic and estimated the curve. A test of the curve then gave p < 0.05 in
-17\% to 23\% of them. So do not test the curve.
+17\% to 23\% of them. With several visits, it was 11\% to 22\%. So do not test the curve.
 
 \strong{Limits.}
 \itemize{
-\item The study must have a numeric outcome, and a 0/1 treatment that varies within clinics and stays the same for each
-patient.
+\item The study must have a numeric or 0/1 outcome, and a 0/1 treatment that varies within clinics and stays the same for
+each patient. Yes/no outcomes with several visits per patient are not possible.
 \item A smooth curve cannot follow a sudden jump. It turns a threshold into a slope. In our simulation, the average error
 for thresholds was 7\% to 98\% larger than that of the trees.
 \item The model allows only one characteristic to change the effect. If another one does too and is correlated with it,
