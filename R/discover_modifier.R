@@ -132,7 +132,6 @@
 #' reason. With 500, it was 4%. Inner regions lost none. The shares below are from before this rule, so they also count
 #' intervals of regions without overlap.
 #'
-#'
 #' * With the right characteristic, 93% to 96% of the intervals of each region contained the truth for lines and
 #'   U-shapes, 92% to 96% for curves that level off, and 88% to 96% for thresholds.
 #' * When `bits` had chosen, rightly or wrongly, it was 91% to 98% on average over the regions.
