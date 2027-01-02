@@ -119,8 +119,9 @@ We found this limit with 2,800 simulated datasets and tested it on 17,900 others
 }
 
 \itemize{
-\item The percentages are about datasets with a true modifier among the candidates. They are not the probability that your
-result is right, because you do not know if there is a modifier. With two modifiers, either one counted as right.
+\item The percentages are about datasets with a true modifier among the candidates. They are not the probability that
+your result is right, because you do not know if there is a modifier. With two modifiers, either one counted as
+right.
 \item When nothing changed the effect, 0\% to 1.5\% of the choices were clear, depending on the setting.
 \item \strong{Unclear does not mean wrong.} With a real modifier, 73\% of the unclear choices were right as well. But you
 cannot see which ones, or whether there is a modifier at all.
@@ -137,8 +138,8 @@ strong change, the choice was clear in this share of 100 datasets per setting:
 }
 
 \itemize{
-\item \strong{Clear holds only among your candidates.} If the true modifier is not one of them, a clear choice is always wrong.
-We tested this with two candidates only. So name every characteristic that is plausible.
+\item \strong{Clear holds only among your candidates.} If the true modifier is not one of them, a clear choice is always
+wrong. We tested this with two candidates only. So name every characteristic that is plausible.
 \item If two characteristics change the effect, a clear choice was one of them, but the result does not tell you about
 the other.
 \item We tested 2 to 20 candidates, 200 to 1,000 patients (yes/no outcomes: 500 or 1,000) in 10 or 20 clinics in the part

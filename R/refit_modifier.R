@@ -68,8 +68,9 @@
 #'   for thresholds was 7% to 98% larger than that of the trees.
 #' * The model allows only one characteristic to change the effect. If another one does too and is correlated with it,
 #'   the curve shows a mix of both.
-#' * The function checks the rows and predictors of `data` against the fit, but cannot check the outcome and the
-#'   groups. With `keep_trees = FALSE`, it can only check the number of rows.
+#' * The function checks the number of rows, the type of the outcome (numeric or yes/no) and the values of the
+#'   predictors in `data` against the fit. With `keep_trees = FALSE`, it cannot check the predictors. It never notices
+#'   other changes of the outcome or the groups, because a fit does not keep them.
 #'
 #' @return An object of class `bits_modifier`, a list with:
 #' * `status`: `"ok"`, or why there is no curve.
@@ -90,7 +91,8 @@
 #'   converged and is singular. `first_model` has the settings of the first model, its chains, the draws of each chain,
 #'   the number of divergent transitions, the share of first places of the modifier in each chain (`by_chain`), and the
 #'   versions.
-#' * `provenance`: formulas, settings, versions and sizes.
+#' * `provenance`: formulas, settings, versions and sizes. `values_checked` says if the values of the predictors were
+#'   compared with the fit.
 #' * `basis`, `histogram`: the spline and the counts that the plot uses.
 #'
 #' It holds no values of single patients. `print()` shows the main result, `summary()` adds counts and diagnostics, and
@@ -127,6 +129,7 @@ refit_modifier <- function(fit, data, treatment, modifier, group, patient = NULL
   adjust <- adjust_terms(adjust, design, treatment, modifier, group)
   n <- nrow(data)
   data <- rows_of_fit(fit, data)
+  check_outcome_type(fit, design)
   check_columns(data, c(all.vars(adjust), group, patient))
   check_infinite(data[c(design$outcome, modifier, all.vars(adjust))])
   check_study(data, design, treatment, modifier, group, patient)
@@ -146,6 +149,18 @@ refit_modifier <- function(fit, data, treatment, modifier, group, patient = NULL
                reason = "the same data chose the modifier. See ?refit_modifier.",
                settings = list(fit_seed = fit$settings$seed, values_checked = !is.null(fit$X)),
                first_model = first_model)
+}
+
+# Stops if the outcome in the data is of another type than in the fit. Fits from before version 0.4 do not know their
+# type
+check_outcome_type <- function(fit, design) {
+  type <- fit$info$outcome_type
+  if (is.null(type) || is.na(type)) return(invisible())
+  here <- if (design$yes_no) "yes/no" else "numeric"
+  if (type != here) {
+    stop("The model was fitted to a ", type, " outcome, but `", design$outcome, "` is ", here, " in `data`. ",
+         "Use the data that the model was fitted to.", call. = FALSE)
+  }
 }
 
 # stop if a column is not there or has missing values

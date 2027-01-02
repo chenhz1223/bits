@@ -270,6 +270,24 @@ test_that("formulas and data that the second model is not made for stop", {
   expect_error(check(transform(d, age = as.numeric(clinic))), "characteristic of the patients")
 })
 
+test_that("refit_modifier() stops if the type of the outcome has changed", {
+  skip_on_cran()
+  d <- trial()
+  binary <- transform(d, y = as.numeric(y > median(y)))
+  for (keep in c(TRUE, FALSE)) {
+    numeric_fit <- small_fit(data = d, keep_trees = keep)
+    yes_no_fit <- small_fit(data = binary, keep_trees = keep)
+    expect_error(refit_modifier(numeric_fit, binary, "trt", "age", "clinic"),
+                 "fitted to a numeric outcome, but `y` is yes/no")
+    expect_error(refit_modifier(yes_no_fit, d, "trt", "age", "clinic"),
+                 "fitted to a yes/no outcome, but `y` is numeric")
+    expect_equal(refit_modifier(yes_no_fit, binary, "trt", "age", "clinic")$status, "ok")
+  }
+  # a fit without a type cannot be checked
+  numeric_fit$info$outcome_type <- NULL
+  expect_equal(refit_modifier(numeric_fit, binary, "trt", "age", "clinic")$status, "ok")
+})
+
 test_that("a split never shares its units, uses both arms and leaves the random numbers alone", {
   d <- trial()
   first <- split_rows(d, "trt", "clinic", "clinic", 0.5, 1)

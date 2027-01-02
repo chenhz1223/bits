@@ -63,7 +63,8 @@ the region lie outside the range that both arms share in all data, \code{"one ar
 converged and is singular. \code{first_model} has the settings of the first model, its chains, the draws of each chain,
 the number of divergent transitions, the share of first places of the modifier in each chain (\code{by_chain}), and the
 versions.
-\item \code{provenance}: formulas, settings, versions and sizes.
+\item \code{provenance}: formulas, settings, versions and sizes. \code{values_checked} says if the values of the predictors were
+compared with the fit.
 \item \code{basis}, \code{histogram}: the spline and the counts that the plot uses.
 }
 
@@ -123,8 +124,9 @@ each patient. Yes/no outcomes with several visits per patient are not possible.
 for thresholds was 7\% to 98\% larger than that of the trees.
 \item The model allows only one characteristic to change the effect. If another one does too and is correlated with it,
 the curve shows a mix of both.
-\item The function checks the rows and predictors of \code{data} against the fit, but cannot check the outcome and the
-groups. With \code{keep_trees = FALSE}, it can only check the number of rows.
+\item The function checks the number of rows, the type of the outcome (numeric or yes/no) and the values of the
+predictors in \code{data} against the fit. With \code{keep_trees = FALSE}, it cannot check the predictors. It never notices
+other changes of the outcome or the groups, because a fit does not keep them.
 }
 }
 \examples{

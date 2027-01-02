@@ -4,6 +4,7 @@
 * `discover_modifier()` shows what a choice rests on: the chains and draws of the first model, the share of first places in each chain, R-hat, and the number of divergent transitions. The result keeps them, with the settings, in `diagnostics$first_model`. `print()` says NOT TESTED if the first model had other settings or fewer patients than in our simulation. Before, a fit with a single draw could give a clear choice without any warning. The limit of 80% is the same.
 * `plot()` now also marks an unclear choice in results that were saved before version 0.9.0.
 * The README, the guide and the help now say which datasets the shares of right clear choices come from: only those with a true modifier among the candidates.
+* `refit_modifier()` stops if the outcome in `data` is of another type than in the fit, such as a numeric outcome that was turned into 0 and 1. Before, it gave a curve for the new outcome next to the scores of the old one.
 
 # bits 0.9.0
 
