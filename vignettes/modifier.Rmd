@@ -11,7 +11,7 @@ with age, and the result is useful. In the second, the effect jumps at age 65, a
 data, you would not know which of the two you have. Two shorter examples show several visits per patient and a yes/no
 outcome.
 
-The code is not run when the package is installed. The output below comes from version 0.9.1. Models
+The code is not run when the package is installed. The output below comes from version 0.10.0. Models
 with groups can give slightly different numbers on another computer.
 
 ## The data
