@@ -439,7 +439,8 @@ test_that("a choice is clear only if the candidate ranks first in more than the 
   expect_output(print(r), "UNCLEAR")
 
   # a share next to the limit is not shown as the limit
-  shown <- function(share) choice_line(list(modifier = "age", ranking = ranking(share)))
+  shown <- function(share) choice_line(list(modifier = "age", ranking = ranking(share),
+                                             provenance = list(split = "none")))
   expect_match(shown(clear_limit + 0.00025), "is clear: `age` ranks first in 80.1% of the draws, more than 80%",
                fixed = TRUE)
   expect_match(shown(clear_limit - 0.00025), "UNCLEAR: `age` ranks first in 79.9% of the draws", fixed = TRUE)
@@ -450,6 +451,57 @@ test_that("a choice is clear only if the candidate ranks first in more than the 
   r <- refit_modifier(small_fit(data = d), d, "trt", "age", "clinic")
   expect_null(r$choice)
   expect_output(print(r), "Some candidate ranks first")
+})
+
+test_that("the printed choice says what it rests on", {
+  skip_on_cran()
+  d <- trial()
+  # a single draw is never a clear choice without a warning
+  one <- quiet(discover_modifier(trial_formula, d, "trt", c("age", "bmi"), "clinic", split = "none", n_trees = 10,
+                                 chains = 1, warmup = 50, draws = 1, cores = 1))
+  expect_output(print(one), "1 chain with 1 draw each")
+  expect_output(print(one), "nothing shows if the choice is stable")
+  expect_output(print(one), "NOT TESTED: .*`n_trees = 10`, `chains = 1`, `warmup = 50`, `draws = 1`")
+
+  # divergent transitions are kept, also if the fit gave no warning
+  original <- fit_interaction
+  local_mocked_bindings(fit_interaction = function(...) {
+    fit <- original(...)
+    fit$info$divergent <- 7L
+    fit$info$warnings <- character()
+    fit
+  })
+  r <- small_discovery(d)
+  first <- r$diagnostics$first_model
+  expect_equal(first$divergent, 7)
+  expect_equal(first$settings$n_trees, 10)
+  expect_equal(c(first$chains, first$draws), c(2, 50))
+  expect_equal(mean(first$by_chain), r$ranking$first[match(r$modifier, r$ranking$modifier)])
+  expect_output(print(r), "Divergent transitions: 7 of 100 draws")
+  expect_output(print(r), "fewer than 200 patients who choose, fewer than 10 groups that choose")
+
+  # the settings and sizes of the simulation give no such line
+  tested <- r
+  tested$diagnostics$first_model$settings <- as.list(formals(original))[names(first$settings)]  # the defaults
+  tested$provenance$discovery <- c(rows = 200, patients = 200, groups = 10)
+  expect_length(untested(tested), 0)
+  expect_no_match(evidence_lines(tested), "NOT TESTED")
+  tested$diagnostics$first_model$settings$k <- 2
+  expect_length(untested(tested), 0)
+  # yes/no outcomes were tested with at least 500 patients
+  tested$provenance$yes_no <- TRUE
+  expect_equal(untested(tested), c("`k = 2`", "fewer than 500 patients who choose"))
+
+  # without the package posterior, there is no R-hat
+  r$ranking$rhat <- NULL
+  expect_output(print(r), "R-hat is not available")
+
+  # a result of version 0.8 has no `choice` and no record of the first model. print() and plot() still agree
+  r$ranking$first <- c(0.6, 0.4)
+  r$choice <- r$diagnostics$first_model <- NULL
+  expect_output(print(r), "UNCLEAR")
+  expect_output(print(r), "older version")
+  expect_match(ggplot2::get_labs(plot(r))$subtitle, "Unclear choice")
 })
 
 test_that("discover_modifier() stops on arguments that do not fit", {

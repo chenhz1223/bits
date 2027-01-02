@@ -1,6 +1,8 @@
 # bits (development version)
 
 * `discover_modifier()` no longer gives an interval for a region in which the values of the two arms do not overlap. Such an interval rested only on the shape of the curve, because no patient with the treatment could be compared with a similar one without it. It was possible because we only checked that both arms had a patient in the region. `discover_modifier()` and `refit_modifier()` now count the patients in the range that both arms share in each region. `print()` and `plot()` mark regions without such a range, and say if the two arms share no range at all.
+* `discover_modifier()` shows what a choice rests on: the chains and draws of the first model, the share of first places in each chain, R-hat, and the number of divergent transitions. The result keeps them, with the settings, in `diagnostics$first_model`. `print()` says NOT TESTED if the first model had other settings or fewer patients than in our simulation. Before, a fit with a single draw could give a clear choice without any warning. The limit of 80% is the same.
+* `plot()` now also marks an unclear choice in results that were saved before version 0.9.0.
 
 # bits 0.9.0
 

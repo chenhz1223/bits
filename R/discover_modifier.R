@@ -73,9 +73,15 @@
 #'   every characteristic that is plausible.
 #' * If two characteristics change the effect, a clear choice was one of them, but the result does not tell you about
 #'   the other.
-#' * We tested 2 to 20 candidates, 200 to 1,000 patients in 10 or 20 clinics in the part that chooses, and the default
-#'   settings of [fit_interaction()]. With fewer patients or other settings, the limit was not tested. With one
-#'   candidate, there is nothing to choose, so the result does not say clear or unclear.
+#' * We tested 2 to 20 candidates, 200 to 1,000 patients (yes/no outcomes: 500 or 1,000) in 10 or 20 clinics in the part
+#'   that chooses, and the default settings of [fit_interaction()]. With fewer patients or other settings, `print()`
+#'   says NOT TESTED. Do not rely on a clear choice then. With one candidate, there is nothing to choose, so the result
+#'   does not say clear or unclear.
+#'
+#' **What the choice rests on.** `print()` also shows the chains and draws of the first model, the share of first places
+#' in each chain, R-hat and the number of divergent transitions. They do not change the verdict. In our simulation,
+#' clear choices were right about as often with a high R-hat or many divergent transitions as without. We looked at this
+#' only after the results. If the shares of the chains differ a lot, another seed could give another choice.
 #'
 #' **The price of a split.** Each part has only some of the patients, so the right characteristic is missed more often,
 #' and the curve is less precise. With `split = "clinic"`, each part also has only some of the clinics. An independent
@@ -268,7 +274,7 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
     do.call(fit_interaction, c(list(formula, discovery, seed = fit_seed, pairs_with = treatment, keep_trees = FALSE),
                                settings)),
     error = function(e) conditionMessage(e))
-  modifier <- second <- ranking <- NULL
+  modifier <- second <- ranking <- first_model <- NULL
   if (is.character(fit)) {
     status <- paste0("no curve: the first model failed with the message: ", fit)
     warnings <- character()
@@ -279,7 +285,8 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
     status <- if (!is.null(attr(ranking, "tied"))) {
       paste("no curve: several candidates share the highest score:", paste(attr(ranking, "tied"), collapse = ", "))
     } else "no curve: no candidate has a score above 0"
-    attr(ranking, "nominee") <- attr(ranking, "tied") <- NULL
+    first_model <- describe_first_model(fit, ranking, modifier)
+    attr(ranking, "nominee") <- attr(ranking, "tied") <- attr(ranking, "by_chain") <- NULL
   }
   adjust <- if (!is.null(modifier)) adjusted[[match(modifier, candidates)]]
   if (!is.null(modifier)) {
@@ -298,7 +305,7 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
                                } else "use `interval = \"regional\"` for intervals of the regions."),
                interval = interval,
                settings = list(split = split, proportion = proportion, split_seed = split_seed, fit_seed = fit_seed),
-               status = status, choice = judge_choice(ranking, modifier))
+               status = status, choice = judge_choice(ranking, modifier), first_model = first_model)
 }
 
 # Which rows choose the modifier. Whole groups, or patients within each group and arm. Where the number is not whole,

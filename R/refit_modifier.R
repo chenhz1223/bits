@@ -86,7 +86,10 @@
 #'   the region lie outside the range that both arms share in all data, `"one arm"`, `"no patients"`, or `"full"`.
 #' * `average_effect`: the average treatment effect in the second model.
 #' * `interval`: whether there are intervals, and why not.
-#' * `diagnostics`: rows left out, warnings of the first model, and whether the second model converged and is singular.
+#' * `diagnostics`: rows left out, warnings of the first model (`screen_warnings`), and whether the second model
+#'   converged and is singular. `first_model` has the settings of the first model, its chains, the draws of each chain,
+#'   the number of divergent transitions, the share of first places of the modifier in each chain (`by_chain`), and the
+#'   versions.
 #' * `provenance`: formulas, settings, versions and sizes.
 #' * `basis`, `histogram`: the spline and the counts that the plot uses.
 #'
@@ -134,11 +137,15 @@ refit_modifier <- function(fit, data, treatment, modifier, group, patient = NULL
   this <- match(treatment, names(fit$info$variables))
   complete <- identical(fit$settings$categories, "together") &&
     sum(pairs$first == this | pairs$second == this) == length(others)
-  new_modifier("same", modifier, if (complete) rank_candidates(fit, treatment, others), second, design,
+  ranking <- if (complete) rank_candidates(fit, treatment, others)
+  first_model <- describe_first_model(fit, ranking, modifier)
+  attr(ranking, "by_chain") <- NULL
+  new_modifier("same", modifier, ranking, second, design,
                treatment, adjust, group, patient, df, breaks, formula = fit$formula, warnings = fit$info$warnings,
                left_out = n - nrow(data), estimation = data,
                reason = "the same data chose the modifier. See ?refit_modifier.",
-               settings = list(fit_seed = fit$settings$seed, values_checked = !is.null(fit$X)))
+               settings = list(fit_seed = fit$settings$seed, values_checked = !is.null(fit$X)),
+               first_model = first_model)
 }
 
 # stop if a column is not there or has missing values
@@ -154,7 +161,7 @@ check_columns <- function(data, names) {
 # puts a `bits_modifier` together. `second` comes from modifier_model(), or is NULL if there was nothing to estimate
 new_modifier <- function(mode, modifier, ranking, second, design, treatment, adjust, group, patient, df, breaks,
                          formula, warnings, left_out, estimation, discovery = estimation, reason, settings,
-                         interval = "none", status = second$status, choice = NULL) {
+                         interval = "none", status = second$status, choice = NULL, first_model = NULL) {
   size <- function(data) {
     c(rows = nrow(data), patients = if (design$visits) length(unique(data[[patient]])) else nrow(data),
       groups = length(unique(data[[group]])), if (design$yes_no) c(events = sum(data[[design$outcome]])))
@@ -169,7 +176,8 @@ new_modifier <- function(mode, modifier, ranking, second, design, treatment, adj
                  curve = second$curve, regions = second$regions, average_effect = second$average_effect,
                  interval = if (interval == "none") list(type = "none", reason = reason)
                             else list(type = interval, level = 0.95, method = "Wald, 1.96 standard errors"),
-                 diagnostics = list(rows_left_out = left_out, screen_warnings = warnings, second_model = second$fit),
+                 diagnostics = list(rows_left_out = left_out, screen_warnings = warnings, first_model = first_model,
+                                    second_model = second$fit),
                  provenance = c(list(versions = second_model_versions(), outcome = design$outcome,
                                      treatment = treatment, group = group, patient = patient, visits = design$visits,
                                      yes_no = design$yes_no,

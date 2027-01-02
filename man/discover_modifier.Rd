@@ -138,10 +138,16 @@ choice in 6 of 200 datasets, always a wrong one. We tested this with two candida
 every characteristic that is plausible.
 \item If two characteristics change the effect, a clear choice was one of them, but the result does not tell you about
 the other.
-\item We tested 2 to 20 candidates, 200 to 1,000 patients in 10 or 20 clinics in the part that chooses, and the default
-settings of \code{\link[=fit_interaction]{fit_interaction()}}. With fewer patients or other settings, the limit was not tested. With one
-candidate, there is nothing to choose, so the result does not say clear or unclear.
+\item We tested 2 to 20 candidates, 200 to 1,000 patients (yes/no outcomes: 500 or 1,000) in 10 or 20 clinics in the part
+that chooses, and the default settings of \code{\link[=fit_interaction]{fit_interaction()}}. With fewer patients or other settings, \code{print()}
+says NOT TESTED. Do not rely on a clear choice then. With one candidate, there is nothing to choose, so the result
+does not say clear or unclear.
 }
+
+\strong{What the choice rests on.} \code{print()} also shows the chains and draws of the first model, the share of first places
+in each chain, R-hat and the number of divergent transitions. They do not change the verdict. In our simulation,
+clear choices were right about as often with a high R-hat or many divergent transitions as without. We looked at this
+only after the results. If the shares of the chains differ a lot, another seed could give another choice.
 
 \strong{The price of a split.} Each part has only some of the patients, so the right characteristic is missed more often,
 and the curve is less precise. With \code{split = "clinic"}, each part also has only some of the clinics. An independent

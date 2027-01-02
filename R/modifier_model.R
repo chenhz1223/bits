@@ -346,7 +346,9 @@ rank_candidates <- function(fit, treatment, candidates) {
   highest <- leaders(means)
   ranking <- ranking[order(-ranking$mean), ]
   rownames(ranking) <- NULL
-  structure(ranking, nominee = if (length(highest) == 1) candidates[highest],
+  by_chain <- places$first_by_chain
+  if (!is.null(by_chain)) colnames(by_chain) <- candidates
+  structure(ranking, by_chain = by_chain, nominee = if (length(highest) == 1) candidates[highest],
             tied = if (length(highest) > 1) candidates[highest])
 }
 
@@ -360,12 +362,82 @@ judge_choice <- function(ranking, modifier) {
   if (ranking$first[match(modifier, ranking$modifier)] > clear_limit) "clear" else "unclear"
 }
 
+# The choice of a result for print() and plot(), or NULL. Results of versions before 0.9 have no `choice`, so it is
+# worked out from the ranking. In results of refit_modifier(), which have no `split`, the user chose
+choice_of <- function(x) {
+  if (!is.null(x$choice)) return(x$choice)
+  if (is.null(x$ranking) || is.null(x$provenance$split)) return(NULL)
+  judge_choice(x$ranking, x$modifier)
+}
+
+# What the choice rests on: the settings and the sampler of the first model. `by_chain` is the share of first places of
+# the modifier in each chain
+describe_first_model <- function(fit, ranking, modifier) {
+  info <- fit_info(fit)
+  by_chain <- attr(ranking, "by_chain")
+  list(settings = fit$settings[c("power", "base", "n_trees", "chains", "warmup", "draws", "k", "adapt_delta")],
+       chains = info$chains, draws = info$draws, divergent = info$divergent,
+       by_chain = if (!is.null(modifier) && !is.null(by_chain)) by_chain[, modifier], versions = info$versions)
+}
+
+# The settings of the first model in the simulation that tested the limit of a clear choice. `k` and
+# `adapt_delta` were NULL, which means these values (`k` only for a numeric outcome)
+tested_settings <- list(power = 2, base = 0.95, n_trees = 50, chains = 4, warmup = 1000, draws = 1000, k = 2,
+                        adapt_delta = 0.8)
+
+# In what way the first model differs from those of this simulation. Empty if in none
+untested <- function(x) {
+  settings <- Filter(Negate(is.null), x$diagnostics$first_model$settings)
+  same <- vapply(names(settings), function(name) isTRUE(all.equal(settings[[name]], tested_settings[[name]])), NA)
+  yes_no <- isTRUE(x$provenance$yes_no)
+  if (yes_no) same[names(settings) == "k"] <- FALSE
+  changed <- names(settings)[!same]
+  smallest <- if (yes_no) 500 else 200
+  n <- x$provenance$discovery
+  patients <- if ("patients" %in% names(n)) n[["patients"]] else n[["rows"]]
+  c(if (length(changed) > 0) paste0("`", changed, " = ", vapply(settings[changed], format, ""), "`"),
+    if (patients < smallest) paste("fewer than", smallest, "patients who choose"),
+    if (n[["groups"]] < 10) "fewer than 10 groups that choose",
+    if (nrow(x$ranking) > 20) "more than 20 candidates")
+}
+
+# The lines of print() about what the choice rests on
+evidence_lines <- function(x) {
+  first <- x$diagnostics$first_model
+  if (is.null(first)) {
+    return("This result is from an older version, which did not keep the settings of the first model.")
+  }
+  plural <- function(n, one) paste(n, if (n == 1) one else paste0(one, "s"))
+  rhat <- x$ranking$rhat[match(x$modifier, x$ranking$modifier)]
+  several <- length(first$by_chain) > 1
+  by_chain <- if (several) first$by_chain else 0
+  by_chain <- unique(range(floor(100 * by_chain + 1e-9)))
+  new <- untested(x)
+  c(if (is.na(first$chains)) "The chains of the first model are not known."
+    else paste0("It rests on ", plural(first$chains, "chain"), " with ", plural(first$draws, "draw"), " each",
+                if (several) paste0(". By chain, `", x$modifier, "` ranks first in ",
+                                    paste0(by_chain, "%", collapse = " to ")),
+                "."),
+    if (!several) "With one chain, nothing shows if the choice is stable."
+    else if (is.null(rhat)) "R-hat is not available, because the package `posterior` is not installed."
+    else if (is.na(rhat)) "R-hat could not be computed."
+    else paste0("R-hat of its score: ", format(round(rhat, 2), nsmall = 2), "."),
+    if (isTRUE(first$divergent > 0)) {
+      paste0("Divergent transitions: ", first$divergent, " of ", first$chains * first$draws,
+             " draws. They concern the terms outside bart().")
+    },
+    if (length(new) > 0) {
+      paste0("NOT TESTED: we did not test the limit of ", 100 * clear_limit, "% with ", paste(new, collapse = ", "),
+             ".")
+    })
+}
+
 # What print() says about the choice
 choice_line <- function(x) {
   if (is.null(x$modifier)) return("Some candidate ranks first even if nothing changes the effect.")
   if (nrow(x$ranking) < 2) return("With one candidate, there was no choice.")
-  # results of older versions have no `choice`
-  choice <- if (is.null(x$choice)) judge_choice(x$ranking, x$modifier) else x$choice
+  choice <- choice_of(x)
+  if (is.null(choice)) choice <- judge_choice(x$ranking, x$modifier)
   share <- x$ranking$first[match(x$modifier, x$ranking$modifier)]
   # rounded down, but a share just above the limit is never shown as the limit itself
   share <- floor(1000 * share + 1e-9) / 10
@@ -405,7 +477,7 @@ print.bits_modifier <- function(x, digits = 3, ...) {
     cat(if (x$mode == "same" && is.null(x$provenance$split)) {
       # refit_modifier(): the user chose
       "Some candidate ranks first even if nothing changes the effect."
-    } else choice_line(x), "\n", sep = "")
+    } else paste(c(choice_line(x), if (!is.null(choice_of(x))) evidence_lines(x)), collapse = "\n"), "\n", sep = "")
   }
   if (!is.null(x$modifier) && is.null(x$curve)) cat("\n", sub("^n", "N", x$status), ".\n", sep = "")
   if (!is.null(x$curve)) {
@@ -527,7 +599,7 @@ plot.bits_modifier <- function(x, ...) {
     ggplot2::labs(x = x$modifier, y = NULL,
                   title = paste0("Effect of `", about$treatment, "` on `", about$outcome, "`"),
                   subtitle = paste0(modifier_mode(x), ".",
-                                    if (identical(x$choice, "unclear")) {
+                                    if (identical(choice_of(x), "unclear")) {
                                       paste0("\nUnclear choice: another characteristic than `", x$modifier,
                                              "` may change the effect, or none.")
                                     },

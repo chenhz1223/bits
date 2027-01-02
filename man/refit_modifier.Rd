@@ -59,7 +59,10 @@ both arms have within the region. \code{support} is \code{"none"} if there is no
 the region lie outside the range that both arms share in all data, \code{"one arm"}, \code{"no patients"}, or \code{"full"}.
 \item \code{average_effect}: the average treatment effect in the second model.
 \item \code{interval}: whether there are intervals, and why not.
-\item \code{diagnostics}: rows left out, warnings of the first model, and whether the second model converged and is singular.
+\item \code{diagnostics}: rows left out, warnings of the first model (\code{screen_warnings}), and whether the second model
+converged and is singular. \code{first_model} has the settings of the first model, its chains, the draws of each chain,
+the number of divergent transitions, the share of first places of the modifier in each chain (\code{by_chain}), and the
+versions.
 \item \code{provenance}: formulas, settings, versions and sizes.
 \item \code{basis}, \code{histogram}: the spline and the counts that the plot uses.
 }
