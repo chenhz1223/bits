@@ -151,6 +151,36 @@ says NOT TESTED. Do not rely on a clear choice then. With one candidate, there i
 does not say clear or unclear.
 }
 
+\strong{Another seed can change the label.} We fitted 1,641 of the simulated datasets with a real modifier among the
+candidates again, with five other seeds each. A clear choice kept its characteristic in at least 99\% of the new fits.
+But the label, clear or unclear, changed in this share of them:\tabular{llll}{
+   Share of first places \tab Numeric \tab Several visits \tab Yes/no \cr
+   Up to 50\% \tab 0\% \tab 2.5\% \tab 0\% \cr
+   50\% to 70\% \tab 6.4\% \tab 14.8\% \tab 4.8\% \cr
+   70\% to 75\% \tab 21.6\% \tab 31.2\% \tab 24.0\% \cr
+   75\% to 78\% \tab 31.6\% \tab 46.4\% \tab 48.4\% \cr
+   78\% to 80\% \tab 50.3\% \tab 43.6\% \tab 50.9\% \cr
+   80\% to 82\% \tab 40.9\% \tab 42.3\% \tab 46.8\% \cr
+   82\% to 85\% \tab 40.8\% \tab 46.7\% \tab 39.6\% \cr
+   85\% to 90\% \tab 15.2\% \tab 47.4\% \tab 13.2\% \cr
+   90\% to 95\% \tab 4.8\% \tab 28.8\% \tab 4.8\% \cr
+   Above 95\% \tab 0.2\% \tab 12.5\% \tab 0.2\% \cr
+}
+
+
+\code{print()} gives the rate for your result if the share is above 50\%. Do not fit again with other seeds until
+a choice is clear.
+
+These rates hold if a true modifier is among the candidates, which you cannot know. Without one, the label of a clear
+choice changed more often, in 79 of 140 new fits. With several visits and a share above 95\%, the rate was higher next
+to 95\% than next to 100\%.
+
+\strong{Another seed hardly corrects a wrong clear choice.} All 37 wrong clear choices of the simulation were fitted again
+as well. The same wrong characteristic ranked highest in 177 of the 185 new fits, and it was clear again in 84. Where
+nothing changed the effect, most of these choices followed a pattern that was in the data by chance. We looked at
+this only after the results. So a choice that comes back with every seed can still be wrong. Only other data can show
+that.
+
 \strong{What the choice rests on.} \code{print()} also shows the chains and draws of the first model, the share of first places
 in each chain, R-hat and the number of divergent transitions. They do not change the verdict. In our simulation,
 clear choices were right about as often with a high R-hat or many divergent transitions as without. We looked at this

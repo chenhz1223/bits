@@ -467,6 +467,34 @@ choice_line <- function(x) {
          "\nAnother candidate may change the effect, or none. See ?discover_modifier.")
 }
 
+# How often, in percent, a new seed changed the label (clear or unclear) in the repeat-fit study: 1,641 simulated
+# datasets with a real modifier among the candidates, each fitted again with 5 other seeds. By the share of first places
+# in the first fit. Each class includes its upper end
+label_changes <- data.frame(above = c(0.5, 0.7, 0.75, 0.78, 0.8, 0.82, 0.85, 0.9, 0.95),
+                            numeric = c(6.4, 21.6, 31.6, 50.3, 40.9, 40.8, 15.2, 4.8, 0.2),
+                            visits = c(14.8, 31.2, 46.4, 43.6, 42.3, 46.7, 47.4, 28.8, 12.5),
+                            yes_no = c(4.8, 24.0, 48.4, 50.9, 46.8, 39.6, 13.2, 4.8, 0.2))
+
+# The lines of print() about another seed. Up to 50%, the label was steady in the study, so there are none. The rates
+# hold only for the tested settings
+seed_line <- function(x) {
+  if (is.null(choice_of(x))) return(NULL)
+  share <- x$ranking$first[match(x$modifier, x$ranking$modifier)]
+  row <- findInterval(share, label_changes$above, left.open = TRUE)
+  if (row == 0) return(NULL)
+  if (is.null(x$diagnostics$first_model) || length(untested(x)) > 0) {
+    return("Another seed can change this label. We did not test how often with data or settings like these.")
+  }
+  type <- if (isTRUE(x$provenance$yes_no)) "yes_no" else if (isTRUE(x$provenance$visits)) "visits" else "numeric"
+  above <- 100 * label_changes$above[row]
+  rate <- label_changes[[type]][row]
+  paste0("Another seed can change this label. It did in ", if (rate < 1) "less than 1" else floor(rate + 0.5),
+         "% of the new fits in our simulation\nwith a true modifier among the candidates, ",
+         c(numeric = "a numeric outcome", visits = "several visits", yes_no = "a yes/no outcome")[[type]], ", and ",
+         if (row == nrow(label_changes)) paste0("more than ", above, "%")
+         else paste0(above, "% to ", 100 * label_changes$above[row + 1], "%"), " first places.")
+}
+
 # The versions of what the second model uses
 second_model_versions <- function() {
   c(R = as.character(getRversion()),
@@ -492,7 +520,9 @@ print.bits_modifier <- function(x, digits = 3, ...) {
     cat(if (x$mode == "same" && is.null(x$provenance$split)) {
       # refit_modifier(): the user chose
       "Some candidate ranks first even if nothing changes the effect."
-    } else paste(c(choice_line(x), if (!is.null(choice_of(x))) evidence_lines(x)), collapse = "\n"), "\n", sep = "")
+    } else {
+      paste(c(choice_line(x), seed_line(x), if (!is.null(choice_of(x))) evidence_lines(x)), collapse = "\n")
+    }, "\n", sep = "")
   }
   if (!is.null(x$modifier) && is.null(x$curve)) cat("\n", sub("^n", "N", x$status), ".\n", sep = "")
   if (!is.null(x$curve)) {

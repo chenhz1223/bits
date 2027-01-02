@@ -487,6 +487,38 @@ test_that("a choice is clear only if the candidate ranks first in more than the 
   expect_output(print(r), "Some candidate ranks first")
 })
 
+test_that("the printed choice says how often another seed changed the label", {
+  result <- function(share, type = "numeric", rows = 200) {
+    about <- list(split = "none", yes_no = type == "yes_no", visits = type == "visits",
+                  discovery = c(rows = rows, groups = 10))
+    first <- list(settings = tested_settings, chains = 4, draws = 1000)
+    if (type == "yes_no") first$settings$k <- NULL
+    list(modifier = "a", ranking = data.frame(modifier = c("a", "b"), first = c(share, 1 - share)), provenance = about,
+         diagnostics = list(first_model = first))
+  }
+  # steady up to 50%. Each class includes its upper end
+  expect_null(seed_line(result(0.5)))
+  expect_match(seed_line(result(0.50025)), "in 6% of the new fits .*a numeric outcome, and 50% to 70% first places")
+  expect_match(seed_line(result(0.8)),
+               "in 50% of .*true modifier among the candidates, a numeric outcome, and 78% to 80% first places")
+  expect_match(seed_line(result(0.80025)), "in 41% of .* and 80% to 82% first places")
+  expect_match(seed_line(result(0.82, "yes_no", 500)), "in 47% of .* a yes/no outcome, and 80% to 82%")
+  expect_match(seed_line(result(1)), "in less than 1% of .* a numeric outcome, and more than 95%")
+  expect_match(seed_line(result(1, "visits")), "in 13% of .* several visits, and more than 95%")
+  # no rate without a test, and no line without a choice
+  expect_match(seed_line(result(0.9, rows = 100)), "did not test how often")
+  old <- result(0.9)
+  old$diagnostics <- NULL
+  expect_match(seed_line(old), "did not test how often")
+  chosen_by_user <- result(0.9)
+  chosen_by_user$provenance$split <- NULL
+  expect_null(seed_line(chosen_by_user))
+  one <- result(1)
+  one$ranking <- one$ranking[1, ]
+  expect_null(seed_line(one))
+  expect_equal(nrow(label_changes), 9)
+})
+
 test_that("the printed choice says what it rests on", {
   skip_on_cran()
   d <- trial()

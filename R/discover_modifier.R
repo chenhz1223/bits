@@ -82,6 +82,36 @@
 #'   says NOT TESTED. Do not rely on a clear choice then. With one candidate, there is nothing to choose, so the result
 #'   does not say clear or unclear.
 #'
+#' **Another seed can change the label.** We fitted 1,641 of the simulated datasets with a real modifier among the
+#' candidates again, with five other seeds each. A clear choice kept its characteristic in at least 99% of the new fits.
+#' But the label, clear or unclear, changed in this share of them:
+#'
+#' | Share of first places | Numeric | Several visits | Yes/no |
+#' |---|---|---|---|
+#' | Up to 50% | 0% | 2.5% | 0% |
+#' | 50% to 70% | 6.4% | 14.8% | 4.8% |
+#' | 70% to 75% | 21.6% | 31.2% | 24.0% |
+#' | 75% to 78% | 31.6% | 46.4% | 48.4% |
+#' | 78% to 80% | 50.3% | 43.6% | 50.9% |
+#' | 80% to 82% | 40.9% | 42.3% | 46.8% |
+#' | 82% to 85% | 40.8% | 46.7% | 39.6% |
+#' | 85% to 90% | 15.2% | 47.4% | 13.2% |
+#' | 90% to 95% | 4.8% | 28.8% | 4.8% |
+#' | Above 95% | 0.2% | 12.5% | 0.2% |
+#'
+#' `print()` gives the rate for your result if the share is above 50%. Do not fit again with other seeds until
+#' a choice is clear.
+#'
+#' These rates hold if a true modifier is among the candidates, which you cannot know. Without one, the label of a clear
+#' choice changed more often, in 79 of 140 new fits. With several visits and a share above 95%, the rate was higher next
+#' to 95% than next to 100%.
+#'
+#' **Another seed hardly corrects a wrong clear choice.** All 37 wrong clear choices of the simulation were fitted again
+#' as well. The same wrong characteristic ranked highest in 177 of the 185 new fits, and it was clear again in 84. Where
+#' nothing changed the effect, most of these choices followed a pattern that was in the data by chance. We looked at
+#' this only after the results. So a choice that comes back with every seed can still be wrong. Only other data can show
+#' that.
+#'
 #' **What the choice rests on.** `print()` also shows the chains and draws of the first model, the share of first places
 #' in each chain, R-hat and the number of divergent transitions. They do not change the verdict. In our simulation,
 #' clear choices were right about as often with a high R-hat or many divergent transitions as without. We looked at this

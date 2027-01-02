@@ -1,3 +1,8 @@
+# bits (development version)
+
+* `print()` now says that another seed can change the label of a choice, clear or unclear, and how often this happened in our new simulation. The line appears if the chosen characteristic ranks first in more than 50% of the draws. If a true modifier was among the candidates, the label changed in almost half of the new fits with a share near 80%. Above 95%, it changed in 0.2% for numeric and yes/no outcomes, but in 12.5% with several visits. Without one, clear labels changed more often. The limit of 80% is the same.
+* `?discover_modifier` has the results of this simulation, with 8,395 new fits of old datasets. A clear choice nearly always kept its characteristic, also when it was wrong. So another seed is no test of a choice.
+
 # bits 0.9.1
 
 This version corrects intervals that had no comparable patients behind them, and shows what a clear choice rests on. The scores, the choice and the curves have not changed.
