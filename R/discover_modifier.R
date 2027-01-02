@@ -69,7 +69,8 @@
 #' | Yes/no | 1,000 | 70% | 24% | 99% |
 #'
 #' * **Clear holds only among your candidates.** If the real modifier was not one of them, `bits` still made a clear
-#'   choice in 6 of 200 datasets, always a wrong one. We tested this with two candidates only. So name every characteristic that is plausible.
+#'   choice in 6 of 200 datasets, always a wrong one. We tested this with two candidates only. So name
+#'   every characteristic that is plausible.
 #' * If two characteristics change the effect, a clear choice was one of them, but the result does not tell you about
 #'   the other.
 #' * We tested 2 to 20 candidates, 200 to 1,000 patients in 10 or 20 clinics in the part that chooses, and the default
