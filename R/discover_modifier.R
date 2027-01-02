@@ -111,8 +111,17 @@
 #'
 #' **What the intervals say.** `interval = "regional"` gives the estimate plus and minus 1.96 standard errors, for the
 #' average change of the patients in a region compared with the average effect. It says nothing about a single patient,
-#' and all intervals together contain the truth less often than each one. A region without patients in one arm has
-#' none.
+#' and all intervals together contain the truth less often than each one. A region has no interval if one arm has no
+#' patients there, or if the values of the two arms do not overlap. Then the estimate rests only on the shape of the
+#' curve. `overlap` in the printed table is the share of patients in the range that both arms have within the region. If
+#' it is low, do not trust the interval, even if there is one. We did not test how high it must be. One unusual patient
+#' can widen this range, so also look at the patient counts in the plot.
+#'
+#' With few patients, the outer regions often have no overlap by chance. In a simulation of the second model alone, with
+#' 200 patients who estimate, more than half of the outer regions with patients in both arms had no interval for this
+#' reason. With 500, it was 4%. Inner regions lost none. The shares below are from before this rule, so they also count
+#' intervals of regions without overlap.
+#'
 #'
 #' * With the right characteristic, 93% to 96% of the intervals of each region contained the truth for lines and
 #'   U-shapes, 92% to 96% for curves that level off, and 88% to 96% for thresholds.

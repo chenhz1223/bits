@@ -120,6 +120,60 @@ test_that("a region with one arm has an estimate that is marked, and an empty re
                  r$curve$value <= max(d$age[d$trt == 0]))
 })
 
+test_that("regions in which the arms do not overlap are marked and get no interval", {
+  skip_on_cran()
+  # the two arms share no value of age at all
+  set.seed(37)
+  d <- data.frame(clinic = factor(rep(1:40, each = 20)), trt = rep(0:1, 400))
+  d$age <- (2 * d$trt - 1) * runif(800, 0.2, 1)
+  d$y <- d$trt * d$age + rnorm(800) + rnorm(40)[d$clinic] + d$trt * rnorm(40)[d$clinic]
+  f <- y ~ bart(trt + age) + (1 + trt | clinic)
+  r <- small_discovery(d, formula = f, candidates = "age", df = 2, interval = "regional")
+  expect_equal(r$status, "ok")
+  expect_equal(r$regions$support[3], "none")
+  expect_false(any(r$regions$support %in% c("full", "partial")))
+  expect_true(all(r$regions$rows_0[3] > 50, r$regions$rows_1[3] > 50, is.finite(r$regions$change[3])))
+  expect_true(all(is.na(r$regions$lower), is.na(r$regions$upper)))
+  expect_output(print(r), "WARNING: the two arms of `trt` do not overlap in `age` in any region")
+  expect_no_warning(p <- plot(r))
+  expect_match(ggplot2::get_labs(p)$subtitle, "overlap in no region")
+  # a result of an older version
+  r$regions$support <- NULL
+  expect_output(print(r), "WARNING: the two arms")
+
+  # only one region without overlap, although the arms share nearly the whole range
+  d <- trial(720)
+  design <- study_design(trial_formula, d, "trt", "clinic")
+  model <- function(d, intervals = TRUE) {
+    modifier_model(d, design, "trt", "age", "clinic", NULL, ~ bmi, 4, c(45, 55, 65, 75), intervals = intervals)
+  }
+  middle <- d$age > 55 & d$age <= 65
+  gap <- transform(d, trt = ifelse(middle, as.numeric(age > 60), trt))
+  r <- model(gap)$regions
+  expect_equal(r$support[3], "none")
+  expect_equal(c(r$overlap_0[3], r$overlap_1[3]), c(0, 0))
+  expect_equal(is.na(r$lower), c(FALSE, FALSE, TRUE, FALSE, FALSE))
+  expect_true(is.finite(r$change[3]))
+
+  # an ordinary trial: the numbers are as before, and only the outer regions reach beyond the shared range
+  r <- model(d)$regions
+  expect_true(all(is.finite(r$lower)))
+  expect_equal(r$support[2:4], rep("full", 3))
+  here <- d[middle, ]
+  low <- max(tapply(here$age, here$trt, min))
+  high <- min(tapply(here$age, here$trt, max))
+  expect_equal(r$overlap_1[3], sum(here$trt == 1 & here$age >= low & here$age <= high))
+
+  # one shared value is enough, such as a score that many patients have
+  one <- function(z, arm) count_overlap(z, arm, factor(rep("a", length(z))), c(0, 9))$support
+  expect_equal(one(c(5, 5, 5), c(0, 1, 1)), "full")
+  expect_equal(one(c(4, 5, 5, 6), c(0, 0, 1, 1)), "full")
+  expect_equal(one(c(4, 5, 6, 7), c(0, 0, 1, 1)), "none")
+  expect_equal(one(c(4, 6, 5, 12), c(0, 0, 1, 1)), "partial")
+  expect_equal(one(c(4, 5), c(1, 1)), "one arm")
+  expect_equal(count_overlap(4, 1, factor("a", c("a", "b")), c(0, 9))$support, c("one arm", "no patients"))
+})
+
 test_that("predictors that determine each other give a status and no curve", {
   d <- trial()
   d$double <- 2 * d$bmi

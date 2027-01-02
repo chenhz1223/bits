@@ -1,3 +1,7 @@
+# bits (development version)
+
+* `discover_modifier()` no longer gives an interval for a region in which the values of the two arms do not overlap. Such an interval rested only on the shape of the curve, because no patient with the treatment could be compared with a similar one without it. It was possible because we only checked that both arms had a patient in the region. `discover_modifier()` and `refit_modifier()` now count the patients in the range that both arms share in each region. `print()` and `plot()` mark regions without such a range, and say if the two arms share no range at all.
+
 # bits 0.9.0
 
 This version says when you can trust the characteristic that `discover_modifier()` chooses. The default settings, the scores and the second model have not changed.

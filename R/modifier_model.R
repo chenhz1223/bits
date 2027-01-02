@@ -197,6 +197,7 @@ modifier_model <- function(data, design, treatment, modifier, group, patient, ad
   region <- modifier_regions(data[[modifier]], cuts)
   center <- average(basis, seq_along(z))
   both <- c(max(min(z[arm == 0]), min(z[arm == 1])), min(max(z[arm == 0]), max(z[arm == 1])))
+  support <- cbind(support, count_overlap(z[one_row], arm[one_row], region[one_row], both))
   grid <- seq(min(z), max(z), length.out = 101)
   result <- list(status = "ok", curve = NULL, regions = support, average_effect = NA_real_,
                  fit = list(converged = converged, singular = lme4::isSingular(model), dropped = length(dropped),
@@ -221,14 +222,58 @@ modifier_model <- function(data, design, treatment, modifier, group, patient, ad
   change <- curve_contrast(means, center, g, V)
   result$regions$change <- change$estimate
   if (intervals) {
-    # none where one arm has no rows, because the estimate then rests on the shape of the curve alone
-    se <- ifelse(support$rows_0 > 0 & support$rows_1 > 0, change$se, NA)
+    # none where the arms share no range, because the estimate then rests on the shape of the curve alone
+    se <- ifelse(support$support %in% c("full", "partial"), change$se, NA)
     result$regions$lower <- change$estimate - 1.96 * se
     result$regions$upper <- change$estimate + 1.96 * se
   }
   result$average_effect <- unname(coefficients["arm"] + sum(center * g))
   result$basis$coefficients <- unname(g)
   result
+}
+
+# Whether the two arms can be compared in each region. `overlap_0` and `overlap_1` count the patients of each arm in the
+# range that both arms have within the region. `both` is the range that they share in all data. `support` is
+# "no patients", "one arm", "none" if the arms do not overlap in the region, "partial" if some of its patients lie
+# outside `both`, and otherwise "full". `z`, `arm` and `region` have one value per patient
+count_overlap <- function(z, arm, region, both) {
+  one <- function(rows) {
+    x <- split(z[rows], factor(arm[rows], 0:1))
+    if (all(lengths(x) == 0)) return(data.frame(overlap_0 = 0L, overlap_1 = 0L, support = "no patients"))
+    if (any(lengths(x) == 0)) return(data.frame(overlap_0 = 0L, overlap_1 = 0L, support = "one arm"))
+    low <- max(min(x[[1]]), min(x[[2]]))
+    high <- min(max(x[[1]]), max(x[[2]]))
+    # the same value in both arms is enough, because many patients can share one, such as a score
+    if (low > high) return(data.frame(overlap_0 = 0L, overlap_1 = 0L, support = "none"))
+    data.frame(overlap_0 = sum(x[[1]] >= low & x[[1]] <= high), overlap_1 = sum(x[[2]] >= low & x[[2]] <= high),
+               support = if (all(z[rows] >= both[1] & z[rows] <= both[2])) "full" else "partial")
+  }
+  do.call(rbind, lapply(split(seq_along(z), region), one))
+}
+
+# Lines about regions in which the arms cannot be compared. Results of older versions only know empty arms
+support_lines <- function(x) {
+  regions <- as.data.frame(unclass(x$regions), stringsAsFactors = FALSE)
+  support <- if (is.null(regions$support)) ifelse(regions$rows_0 == 0 | regions$rows_1 == 0, "one arm", "full")
+             else ifelse(regions$support == "no patients", "one arm", regions$support)
+  listed <- function(kind) paste(regions$region[support == kind], collapse = "; ")
+  about <- x$provenance
+  # older versions gave intervals without a shared range, but marked every point of the curve
+  if (is.null(regions$support) && !any(x$curve$supported)) support[support == "full"] <- "unknown"
+  c(if (!any(support %in% c("full", "partial"))) {
+      paste0("WARNING: the two arms of `", about$treatment, "` do not overlap in `", x$modifier, "` in any region. ",
+             "All estimates rest only on the shape of the curve.")
+    },
+    if (any(support == "one arm")) {
+      paste0("No patients in at least one arm: ", listed("one arm"), ". There, the estimate rests on other regions.")
+    },
+    if (any(support == "none")) {
+      paste0("The two arms do not overlap: ", listed("none"),
+             ". There, the estimate rests on the shape of the curve, and no interval is given.")
+    },
+    if (any(support == "partial")) {
+      paste0("Some patients lie outside the range that both arms share: ", listed("partial"), ".")
+    })
 }
 
 # The spline of the modifier, or an error if its values are not enough for one
@@ -370,13 +415,16 @@ print.bits_modifier <- function(x, digits = 3, ...) {
         sep = "")
     shown <- as.data.frame(unclass(x$regions), stringsAsFactors = FALSE)
     counts <- if (isTRUE(about$visits)) c("patients_0", "patients_1") else c("rows_0", "rows_1")
-    columns <- c("region", counts, "change", "lower", "upper")
-    print(shown[intersect(columns, names(shown))], digits = digits, row.names = FALSE)
-    one_arm <- x$regions$rows_0 == 0 | x$regions$rows_1 == 0
-    if (any(one_arm)) {
-      cat("No patients in at least one arm: ", paste(x$regions$region[one_arm], collapse = "; "),
-          ". There, the estimate rests on other regions.\n", sep = "")
+    # the share of patients in the range that both arms have in the region
+    if (!is.null(shown$support)) {
+      shown$overlap <- ifelse(shown[[counts[1]]] + shown[[counts[2]]] > 0,
+                              (shown$overlap_0 + shown$overlap_1) / (shown[[counts[1]]] + shown[[counts[2]]]), NA)
+      shown$overlap <- ifelse(is.na(shown$overlap), "-", paste0(round(100 * shown$overlap), "%"))
     }
+    columns <- c("region", counts, "overlap", "change", "lower", "upper")
+    print(shown[intersect(columns, names(shown))], digits = digits, row.names = FALSE)
+    notes <- support_lines(x)
+    if (length(notes) > 0) cat(notes, sep = "\n")
   }
   if (isTRUE(x$diagnostics$second_model$singular)) {
     cat("\nThe second model is singular: it sees no difference between groups in level or effect, or cannot separate ",
@@ -442,8 +490,10 @@ plot.bits_modifier <- function(x, ...) {
   panel <- function(i) factor(panels[i], levels = panels)
   curve <- data.frame(x$curve, panel = panel(1))
   # the parts outside the range of both arms are dashed, and join the solid line
-  inside <- range(which(curve$supported))
-  parts <- list(curve[seq_len(nrow(curve)) <= inside[1], ], curve[seq_len(nrow(curve)) >= inside[2], ])
+  inside <- which(curve$supported)
+  parts <- if (length(inside) == 0) list(curve) else {
+    list(curve[seq_len(nrow(curve)) <= min(inside), ], curve[seq_len(nrow(curve)) >= max(inside), ])
+  }
   regions <- as.data.frame(unclass(x$regions))
   regions$panel <- panel(1)
   regions <- regions[!is.na(regions$change), ]
@@ -459,15 +509,16 @@ plot.bits_modifier <- function(x, ...) {
   for (part in parts) if (nrow(part) > 1) {
     plot <- plot + ggplot2::geom_line(data = part, colour = "grey20", linewidth = 0.7, linetype = "dashed")
   }
-  one_arm <- regions$rows_0 == 0 | regions$rows_1 == 0
+  apart <- regions$rows_0 == 0 | regions$rows_1 == 0
+  if (!is.null(regions$support)) apart <- !regions$support %in% c("full", "partial")
   with_intervals <- x$interval$type == "regional"
   if (with_intervals) {
-    plot <- plot + ggplot2::geom_linerange(data = regions[!one_arm, ], colour = "grey20", linewidth = 0.7,
+    plot <- plot + ggplot2::geom_linerange(data = regions[!apart, ], colour = "grey20", linewidth = 0.7,
                                            ggplot2::aes(x = .data$mean_value, ymin = .data$lower, ymax = .data$upper),
                                            inherit.aes = FALSE)
   }
   plot +
-    ggplot2::geom_point(data = regions, ggplot2::aes(x = .data$mean_value), shape = ifelse(one_arm, 21, 16),
+    ggplot2::geom_point(data = regions, ggplot2::aes(x = .data$mean_value), shape = ifelse(apart, 21, 16),
                         colour = "grey20", fill = "white", size = 2.8) +
     ggplot2::geom_rect(data = bars, ggplot2::aes(xmin = .data$left, xmax = .data$right, ymin = 0, ymax = .data$rows,
                                                  fill = .data$arm), inherit.aes = FALSE) +
@@ -481,7 +532,10 @@ plot.bits_modifier <- function(x, ...) {
                                              "` may change the effect, or none.")
                                     },
                                     "\n0 is the average effect. Points: average of a region.",
-                                    if (any(one_arm)) " Hollow: only one arm.",
+                                    if (any(apart)) " Hollow: the arms do not overlap there.",
+                                    if (all(apart)) {
+                                      "\nThe arms overlap in no region, so all estimates are extrapolated."
+                                    },
                                     if (any(!curve$supported)) "\nDashed: outside the range that both arms share.",
                                     if (with_intervals) "\nVertical lines: 95% confidence intervals of these averages."
                                     else "\nNo intervals are shown.")) +

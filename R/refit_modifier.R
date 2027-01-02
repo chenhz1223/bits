@@ -81,7 +81,9 @@
 #' * `curve`: 101 values of the modifier over its range, the `change` of the effect compared with the average effect,
 #'   and whether the value is inside the range of both arms (`supported`).
 #' * `regions`: the counts of [treatment_support()], the average value of the modifier, and the average `change` of the
-#'   rows in each region.
+#'   rows in each region. `overlap_0` and `overlap_1` count the patients of each arm in the range of the modifier that
+#'   both arms have within the region. `support` is `"none"` if there is no such range, `"partial"` if some patients of
+#'   the region lie outside the range that both arms share in all data, `"one arm"`, `"no patients"`, or `"full"`.
 #' * `average_effect`: the average treatment effect in the second model.
 #' * `interval`: whether there are intervals, and why not.
 #' * `diagnostics`: rows left out, warnings of the first model, and whether the second model converged and is singular.
