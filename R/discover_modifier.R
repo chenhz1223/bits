@@ -47,12 +47,16 @@
 #'
 #' We found this limit with 2,800 simulated datasets and tested it on 17,900 others:
 #'
-#' | Outcome | Clear choices that were right |
-#' |---|---|
-#' | Numeric | 1,520 of 1,525 (99.7%) |
-#' | Several visits | 295 of 298 (99.0%) |
-#' | Yes/no | 1,180 of 1,181 (99.9%) |
+#' | Datasets | Number | Clear choices | Right among the clear ones |
+#' |---|---|---|---|
+#' | Numeric, a true modifier among the candidates | 2,900 | 1,525 | 1,520 (99.7%) |
+#' | Several visits, the same | 1,200 | 298 | 295 (99.0%) |
+#' | Yes/no, the same | 2,400 | 1,181 | 1,180 (99.9%) |
+#' | No modifier | 11,200 | 22 | 0 |
+#' | True modifier not among the candidates | 200 | 6 | 0 |
 #'
+#' * The percentages are about datasets with a true modifier among the candidates. They are not the probability that your
+#'   result is right, because you do not know if there is a modifier. With two modifiers, either one counted as right.
 #' * When nothing changed the effect, 0% to 1.5% of the choices were clear, depending on the setting.
 #' * **Unclear does not mean wrong.** With a real modifier, 73% of the unclear choices were right as well. But you
 #'   cannot see which ones, or whether there is a modifier at all.
@@ -68,9 +72,8 @@
 #' | Yes/no | 500 | 15% | 0% | 61% |
 #' | Yes/no | 1,000 | 70% | 24% | 99% |
 #'
-#' * **Clear holds only among your candidates.** If the real modifier was not one of them, `bits` still made a clear
-#'   choice in 6 of 200 datasets, always a wrong one. We tested this with two candidates only. So name
-#'   every characteristic that is plausible.
+#' * **Clear holds only among your candidates.** If the true modifier is not one of them, a clear choice is always wrong.
+#'   We tested this with two candidates only. So name every characteristic that is plausible.
 #' * If two characteristics change the effect, a clear choice was one of them, but the result does not tell you about
 #'   the other.
 #' * We tested 2 to 20 candidates, 200 to 1,000 patients (yes/no outcomes: 500 or 1,000) in 10 or 20 clinics in the part
