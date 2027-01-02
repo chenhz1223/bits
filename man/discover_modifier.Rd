@@ -80,7 +80,10 @@ and \code{ranking} has one row per candidate:
 \itemize{
 \item \code{modifier}: the candidate.
 \item \code{mean}: its average interaction score with the treatment.
-\item \code{first}, \code{top3}: the share of draws in which it ranks first, or among the first three, among the candidates.
+\item \code{first}, \code{top3}: the share of draws in which it ranks first, or among the first three, among the candidates. If
+several candidates have the same score in a draw, each of them counts as first.
+\item \code{sole}: the share of draws in which it ranks first alone. It is lower than \code{first} only if there were such ties,
+and then \code{print()} shows it too.
 \item \code{rhat}, \code{ess_bulk}: whether the chains agree, as in \code{\link[=diagnose_interactions]{diagnose_interactions()}}. \code{NA} without the package
 \code{posterior}.
 }

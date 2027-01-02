@@ -5,6 +5,7 @@
 * `plot()` now also marks an unclear choice in results that were saved before version 0.9.0.
 * The README, the guide and the help now say which datasets the shares of right clear choices come from: only those with a true modifier among the candidates.
 * `refit_modifier()` stops if the outcome in `data` is of another type than in the fit, such as a numeric outcome that was turned into 0 and 1. Before, it gave a curve for the new outcome next to the scores of the old one.
+* The printed choice gives the number of draws and the exact percentage, such as 3,201 of 4,000 draws (80.025%). Before, it was rounded to 80.1%. If candidates tie for the first place, the line also says how often the chosen one ranks first alone, and the ranking has this share in the new column `sole`. The choice still uses `first`, as in our simulation.
 
 # bits 0.9.0
 

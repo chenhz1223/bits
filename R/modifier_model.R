@@ -326,8 +326,9 @@ count_histogram <- function(z, arm, limits) {
   data.frame(from = edges[-21], to = edges[-1], rows_0 = count(arm == 0), rows_1 = count(arm == 1))
 }
 
-# How the candidates rank by their interaction score with the treatment. Only these pairs count, so the shares of
-# first places add up to 1 or less among them
+# How the candidates rank by their interaction score with the treatment. Only these pairs count. In a draw in
+# which several candidates tie, each of them counts as first. So the shares of first places can add up to more than 1.
+# `sole` is the share of draws in which a candidate ranks first alone
 rank_candidates <- function(fit, treatment, candidates) {
   names <- names(fit$info$variables)
   pairs <- fit$info$pairs
@@ -341,7 +342,8 @@ rank_candidates <- function(fit, treatment, candidates) {
   numbers <- if (is.na(chains)) NULL else {
     do.call(rbind, lapply(scores, function(x) chain_numbers(matrix(x, ncol = chains))[c("rhat", "ess_bulk")]))
   }
-  ranking <- data.frame(modifier = candidates, mean = means, first = places$first, top3 = places$in_top)
+  ranking <- data.frame(modifier = candidates, mean = means, first = places$first, top3 = places$in_top,
+                        sole = places$sole)
   if (!is.null(numbers)) ranking <- cbind(ranking, numbers)
   highest <- leaders(means)
   ranking <- ranking[order(-ranking$mean), ]
@@ -407,7 +409,8 @@ evidence_lines <- function(x) {
   if (is.null(first)) {
     return("This result is from an older version, which did not keep the settings of the first model.")
   }
-  plural <- function(n, one) paste(n, if (n == 1) one else paste0(one, "s"))
+  number <- function(n) format(n, big.mark = ",", scientific = FALSE)
+  plural <- function(n, one) paste(number(n), if (n == 1) one else paste0(one, "s"))
   rhat <- x$ranking$rhat[match(x$modifier, x$ranking$modifier)]
   several <- length(first$by_chain) > 1
   by_chain <- if (several) first$by_chain else 0
@@ -423,7 +426,7 @@ evidence_lines <- function(x) {
     else if (is.na(rhat)) "R-hat could not be computed."
     else paste0("R-hat of its score: ", format(round(rhat, 2), nsmall = 2), "."),
     if (isTRUE(first$divergent > 0)) {
-      paste0("Divergent transitions: ", first$divergent, " of ", first$chains * first$draws,
+      paste0("Divergent transitions: ", number(first$divergent), " of ", number(first$chains * first$draws),
              " draws. They concern the terms outside bart().")
     },
     if (length(new) > 0) {
@@ -432,24 +435,36 @@ evidence_lines <- function(x) {
     })
 }
 
+# A share of the draws as a count and as an exact percentage, so that 3,201 of 4,000 is not shown as 80%. Results of
+# older versions do not know the number of draws
+exact_share <- function(share, x) {
+  first <- x$diagnostics$first_model
+  draws <- first$chains * first$draws
+  percent <- paste0(format(round(100 * share, 3), digits = 6), "%")
+  if (length(draws) != 1 || is.na(draws)) return(paste(percent, "of the draws"))
+  number <- function(n) format(round(n), big.mark = ",", scientific = FALSE)
+  paste0(number(share * draws), " of ", number(draws), " draws (", percent, ")")
+}
+
 # What print() says about the choice
 choice_line <- function(x) {
   if (is.null(x$modifier)) return("Some candidate ranks first even if nothing changes the effect.")
   if (nrow(x$ranking) < 2) return("With one candidate, there was no choice.")
   choice <- choice_of(x)
   if (is.null(choice)) choice <- judge_choice(x$ranking, x$modifier)
-  share <- x$ranking$first[match(x$modifier, x$ranking$modifier)]
-  # rounded down, but a share just above the limit is never shown as the limit itself
-  share <- floor(1000 * share + 1e-9) / 10
-  if (choice == "clear") share <- max(share, 100 * clear_limit + 0.1)
-  share <- paste0(format(share), "%")
+  place <- match(x$modifier, x$ranking$modifier)
+  share <- exact_share(x$ranking$first[place], x)
+  sole <- x$ranking$sole[place]  # NULL in results of older versions
+  ties <- if (!is.null(sole) && x$ranking$first[place] > sole) {
+    paste0("\nOther candidates tie with it in some of them. It ranks first alone in ", exact_share(sole, x), ".")
+  }
   limit <- paste0(100 * clear_limit, "%")
   if (choice == "clear") {
-    return(paste0("The choice is clear: `", x$modifier, "` ranks first in ", share, " of the draws, more than ", limit,
-                  ".\nThis holds only among these candidates. See ?discover_modifier."))
+    return(paste0("The choice is clear: `", x$modifier, "` ranks first in ", share, ", more than ", limit, ".", ties,
+                  "\nThis holds only among these candidates. See ?discover_modifier."))
   }
-  paste0("The choice is UNCLEAR: `", x$modifier, "` ranks first in ", share, " of the draws, and not in more than ",
-         limit, ".\nAnother candidate may change the effect, or none. See ?discover_modifier.")
+  paste0("The choice is UNCLEAR: `", x$modifier, "` ranks first in ", share, ", not more than ", limit, ".", ties,
+         "\nAnother candidate may change the effect, or none. See ?discover_modifier.")
 }
 
 # The versions of what the second model uses

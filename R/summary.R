@@ -174,14 +174,15 @@ mean_scores <- function(scores) vapply(scores, function(x) .colMeans(x, length(x
 
 # How often each pair ranks first and in the top, as shares of the draws. The draws are ranked in blocks of 200, because
 # ranking all of them at once needs several times the memory of the scores. The result has, for each pair:
-# `first` and `in_top`, and `first_by_chain` with one row per chain, or NULL if the chains are not known,
+# `first` and `in_top`, `sole` for the draws in which it ranks first alone, and `first_by_chain` with one
+# row per chain, or NULL if the chains are not known,
 # and for the whole fit: the shares of draws in which no pair ranks first (`no_first`), or several do (`tied_first`)
 count_places <- function(scores, chains, top = 1) {
   n <- nrow(scores)
   parts <- if (is.na(chains)) 1 else chains
   chain <- rep(seq_len(parts), each = n / parts)
   first <- matrix(0, parts, ncol(scores))
-  in_top <- numeric(ncol(scores))
+  in_top <- sole <- numeric(ncol(scores))
   none <- several <- 0
   # a block never holds draws from two chains
   for (rows in split(seq_len(n), list(ceiling(seq_len(n) / 200), chain), drop = TRUE)) {
@@ -190,10 +191,11 @@ count_places <- function(scores, chains, top = 1) {
     first[chain[rows[1]], ] <- first[chain[rows[1]], ] + colSums(is_first)
     in_top <- in_top + colSums(place <= top)
     winners <- rowSums(is_first)
+    sole <- sole + colSums(is_first & winners == 1)
     none <- none + sum(winners == 0)
     several <- several + sum(winners > 1)
   }
-  list(first = colSums(first) / n, in_top = in_top / n,
+  list(first = colSums(first) / n, in_top = in_top / n, sole = sole / n,
        first_by_chain = if (!is.na(chains)) first / (n / chains), no_first = none / n, tied_first = several / n)
 }
 

@@ -167,7 +167,10 @@
 #'   and `ranking` has one row per candidate:
 #' * `modifier`: the candidate.
 #' * `mean`: its average interaction score with the treatment.
-#' * `first`, `top3`: the share of draws in which it ranks first, or among the first three, among the candidates.
+#' * `first`, `top3`: the share of draws in which it ranks first, or among the first three, among the candidates. If
+#'   several candidates have the same score in a draw, each of them counts as first.
+#' * `sole`: the share of draws in which it ranks first alone. It is lower than `first` only if there were such ties,
+#'   and then `print()` shows it too.
 #' * `rhat`, `ess_bulk`: whether the chains agree, as in [diagnose_interactions()]. `NA` without the package
 #'   `posterior`.
 #'

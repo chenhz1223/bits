@@ -445,12 +445,13 @@ test_that("a choice is clear only if the candidate ranks first in more than the 
   }
   r <- with_share(0.95)
   expect_equal(r$choice, "clear")
-  expect_output(print(r), "choice is clear: `age` ranks first in 95% of the draws")
+  expect_output(print(r), "choice is clear: `age` ranks first in 95 of 100 draws (95%), more than 80%", fixed = TRUE)
   expect_no_match(ggplot2::get_labs(plot(r))$subtitle, "Unclear")
   r <- with_share(0.3)
   expect_equal(r$modifier, "age")
   expect_equal(r$choice, "unclear")
-  expect_output(print(r), "choice is UNCLEAR: `age` ranks first in 30% of the draws")
+  expect_output(print(r), "choice is UNCLEAR: `age` ranks first in 30 of 100 draws (30%), not more than 80%",
+                fixed = TRUE)
   expect_match(ggplot2::get_labs(plot(r))$subtitle, "Unclear choice")
   # a result of an older version
   r$choice <- NULL
@@ -458,10 +459,25 @@ test_that("a choice is clear only if the candidate ranks first in more than the 
 
   # a share next to the limit is not shown as the limit
   shown <- function(share) choice_line(list(modifier = "age", ranking = ranking(share),
-                                             provenance = list(split = "none")))
-  expect_match(shown(clear_limit + 0.00025), "is clear: `age` ranks first in 80.1% of the draws, more than 80%",
+                                             provenance = list(split = "none"),
+                                             diagnostics = list(first_model = list(chains = 4, draws = 1000))))
+  expect_match(shown(clear_limit + 0.00025),
+               "is clear: `age` ranks first in 3,201 of 4,000 draws (80.025%), more than 80%",
                fixed = TRUE)
-  expect_match(shown(clear_limit - 0.00025), "UNCLEAR: `age` ranks first in 79.9% of the draws", fixed = TRUE)
+  expect_match(shown(clear_limit - 0.00025), "UNCLEAR: `age` ranks first in 3,199 of 4,000 draws (79.975%)",
+               fixed = TRUE)
+  expect_match(shown(clear_limit), "UNCLEAR: `age` ranks first in 3,200 of 4,000 draws (80%), not more than 80%",
+               fixed = TRUE)
+
+  # ties: each candidate counts as first, and the printed line says how often the chosen one is alone
+  scores <- data.frame(a = c(rep(1, 9), 2), b = 1)
+  places <- count_places(scores, 1, 3)
+  expect_equal(places$first, c(1, 0.9))
+  expect_equal(unname(places$sole), c(0.1, 0))
+  tied <- list(modifier = "a", ranking = data.frame(modifier = c("a", "b"), first = places$first, sole = places$sole),
+               provenance = list(split = "none"), diagnostics = list(first_model = list(chains = 1, draws = 10)))
+  expect_match(choice_line(tied), "first in 10 of 10 draws (100%)", fixed = TRUE)
+  expect_match(choice_line(tied), "ranks first alone in 1 of 10 draws (10%)", fixed = TRUE)
 
   expect_output(print(small_discovery(d, candidates = "age")), "no choice")
   expect_null(small_discovery(d, candidates = "age")$choice)
