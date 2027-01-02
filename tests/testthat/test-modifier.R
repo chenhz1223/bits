@@ -349,6 +349,55 @@ test_that("without one leading candidate there is no curve, and no second choice
   expect_output(print(r), "sampler broke")
 })
 
+test_that("a choice is clear only if the candidate ranks first in more than the limit of the draws", {
+  skip_on_cran()
+  ranking <- function(share) data.frame(modifier = c("age", "bmi"), first = c(share, 1 - share))
+  expect_equal(judge_choice(ranking(clear_limit + 0.001), "age"), "clear")
+  expect_equal(judge_choice(ranking(clear_limit), "age"), "unclear")
+  expect_null(judge_choice(ranking(0.9)[1, ], "age"))
+  expect_null(judge_choice(ranking(0.9), NULL))
+
+  # the share belongs to the candidate with the highest average score, also if another one ranks first more often
+  d <- trial()
+  original <- fit_interaction
+  with_share <- function(share, high = 1) {
+    local_mocked_bindings(fit_interaction = function(...) {
+      fit <- original(...)
+      n <- nrow(fit$scores)
+      wins <- seq_len(n) <= round(share * n)
+      fit$scores[["age : trt"]][] <- ifelse(wins, high, 0)
+      fit$scores[["bmi : trt"]][] <- ifelse(wins, 0, 0.1)
+      fit
+    })
+    small_discovery(d)
+  }
+  r <- with_share(0.95)
+  expect_equal(r$choice, "clear")
+  expect_output(print(r), "choice is clear: `age` ranks first in 95% of the draws")
+  expect_no_match(ggplot2::get_labs(plot(r))$subtitle, "Unclear")
+  r <- with_share(0.3)
+  expect_equal(r$modifier, "age")
+  expect_equal(r$choice, "unclear")
+  expect_output(print(r), "choice is UNCLEAR: `age` ranks first in 30% of the draws")
+  expect_match(ggplot2::get_labs(plot(r))$subtitle, "Unclear choice")
+  # a result of an older version
+  r$choice <- NULL
+  expect_output(print(r), "UNCLEAR")
+
+  # a share next to the limit is not shown as the limit
+  shown <- function(share) choice_line(list(modifier = "age", ranking = ranking(share)))
+  expect_match(shown(clear_limit + 0.00025), "is clear: `age` ranks first in 80.1% of the draws, more than 80%",
+               fixed = TRUE)
+  expect_match(shown(clear_limit - 0.00025), "UNCLEAR: `age` ranks first in 79.9% of the draws", fixed = TRUE)
+
+  expect_output(print(small_discovery(d, candidates = "age")), "no choice")
+  expect_null(small_discovery(d, candidates = "age")$choice)
+  # the user chose
+  r <- refit_modifier(small_fit(data = d), d, "trt", "age", "clinic")
+  expect_null(r$choice)
+  expect_output(print(r), "Some candidate ranks first")
+})
+
 test_that("discover_modifier() stops on arguments that do not fit", {
   d <- trial()
   run <- function(..., split = "clinic", candidates = "age", data = d) {

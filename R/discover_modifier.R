@@ -41,8 +41,40 @@
 #' If no candidate has a score above 0, or two share the highest score, there is no curve, and `status` says why. The
 #' function never tries the second candidate instead.
 #'
-#' **One candidate almost always ranks first, even if nothing changes the treatment effect.** Being chosen is no
-#' evidence by itself. Look at the curve and at how much data it rests on.
+#' **Is the choice clear?** One candidate almost always ranks first, even if nothing changes the treatment effect. So
+#' being chosen is no evidence by itself. The result calls the choice clear if the chosen candidate ranks first in more
+#' than 80% of the draws, and otherwise unclear. An unclear choice still gives a curve, but do not build on it.
+#'
+#' We found this limit with 2,800 simulated datasets and tested it on 17,900 others:
+#'
+#' | Outcome | Clear choices that were right |
+#' |---|---|
+#' | Numeric | 1,520 of 1,525 (99.7%) |
+#' | Several visits | 295 of 298 (99.0%) |
+#' | Yes/no | 1,180 of 1,181 (99.9%) |
+#'
+#' * When nothing changed the effect, 0% to 1.5% of the choices were clear, depending on the setting.
+#' * **Unclear does not mean wrong.** With a real modifier, 73% of the unclear choices were right as well. But you
+#'   cannot see which ones, or whether there is a modifier at all.
+#' * **Clear choices can be rare** with few patients, above all for U-shapes. With eight correlated candidates and a
+#'   strong change, the choice was clear in this share of 100 datasets per setting:
+#'
+#' | Data | Patients who choose | Line | U-shape | Threshold |
+#' |---|---|---|---|---|
+#' | Numeric | 200 | 23% | 4% | 42% |
+#' | Numeric | 500 | 84% | 63% | 99% |
+#' | Visits | 200 | 14% | 5% | 29% |
+#' | Visits | 400 | 56% | 14% | 73% |
+#' | Yes/no | 500 | 15% | 0% | 61% |
+#' | Yes/no | 1,000 | 70% | 24% | 99% |
+#'
+#' * **Clear holds only among your candidates.** If the real modifier was not one of them, `bits` still made a clear
+#'   choice in 6 of 200 datasets, always a wrong one. We tested this with two candidates only. So name every characteristic that is plausible.
+#' * If two characteristics change the effect, a clear choice was one of them, but the result does not tell you about
+#'   the other.
+#' * We tested 2 to 20 candidates, 200 to 1,000 patients in 10 or 20 clinics in the part that chooses, and the default
+#'   settings of [fit_interaction()]. With fewer patients or other settings, the limit was not tested. With one
+#'   candidate, there is nothing to choose, so the result does not say clear or unclear.
 #'
 #' **The price of a split.** Each part has only some of the patients, so the right characteristic is missed more often,
 #' and the curve is less precise. With `split = "clinic"`, each part also has only some of the clinics. An independent
@@ -111,7 +143,8 @@
 #' We did not test fewer than 20 clinics, or treatments given to whole clinics.
 #'
 #' @return An object of class `bits_modifier`, as described in [refit_modifier()]. `mode` is `"clinic"`, `"patient"` or
-#'   `"same"`, and `ranking` has one row per candidate:
+#'   `"same"`, `choice` is `"clear"`, `"unclear"`, or `NULL` with fewer than two candidates or without a chosen one,
+#'   and `ranking` has one row per candidate:
 #' * `modifier`: the candidate.
 #' * `mean`: its average interaction score with the treatment.
 #' * `first`, `top3`: the share of draws in which it ranks first, or among the first three, among the candidates.
@@ -255,7 +288,7 @@ discover_modifier <- function(formula, data, treatment, candidates, group, patie
                                } else "use `interval = \"regional\"` for intervals of the regions."),
                interval = interval,
                settings = list(split = split, proportion = proportion, split_seed = split_seed, fit_seed = fit_seed),
-               status = status)
+               status = status, choice = judge_choice(ranking, modifier))
 }
 
 # Which rows choose the modifier. Whole groups, or patients within each group and arm. Where the number is not whole,

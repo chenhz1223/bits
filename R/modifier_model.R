@@ -305,6 +305,36 @@ rank_candidates <- function(fit, treatment, candidates) {
             tied = if (length(highest) > 1) candidates[highest])
 }
 
+# A choice is clear if the chosen candidate ranks first in more than this share of the draws. The simulation for version
+# 0.9 found this limit and tested it on other datasets
+clear_limit <- 0.8
+
+# "clear" or "unclear", or NULL if nothing was chosen or there was only one candidate
+judge_choice <- function(ranking, modifier) {
+  if (is.null(modifier) || nrow(ranking) < 2) return(NULL)
+  if (ranking$first[match(modifier, ranking$modifier)] > clear_limit) "clear" else "unclear"
+}
+
+# What print() says about the choice
+choice_line <- function(x) {
+  if (is.null(x$modifier)) return("Some candidate ranks first even if nothing changes the effect.")
+  if (nrow(x$ranking) < 2) return("With one candidate, there was no choice.")
+  # results of older versions have no `choice`
+  choice <- if (is.null(x$choice)) judge_choice(x$ranking, x$modifier) else x$choice
+  share <- x$ranking$first[match(x$modifier, x$ranking$modifier)]
+  # rounded down, but a share just above the limit is never shown as the limit itself
+  share <- floor(1000 * share + 1e-9) / 10
+  if (choice == "clear") share <- max(share, 100 * clear_limit + 0.1)
+  share <- paste0(format(share), "%")
+  limit <- paste0(100 * clear_limit, "%")
+  if (choice == "clear") {
+    return(paste0("The choice is clear: `", x$modifier, "` ranks first in ", share, " of the draws, more than ", limit,
+                  ".\nThis holds only among these candidates. See ?discover_modifier."))
+  }
+  paste0("The choice is UNCLEAR: `", x$modifier, "` ranks first in ", share, " of the draws, and not in more than ",
+         limit, ".\nAnother candidate may change the effect, or none. See ?discover_modifier.")
+}
+
 # The versions of what the second model uses
 second_model_versions <- function() {
   c(R = as.character(getRversion()),
@@ -327,7 +357,10 @@ print.bits_modifier <- function(x, digits = 3, ...) {
         if (nrow(x$ranking) == 1) " candidate" else " candidates", ":\n", sep = "")
     shown <- as.data.frame(utils::head(x$ranking, 3))
     print(shown[c("modifier", "mean", "first", "top3")], digits = digits, row.names = FALSE)
-    cat("Some candidate ranks first even if nothing changes the effect.\n")
+    cat(if (x$mode == "same" && is.null(x$provenance$split)) {
+      # refit_modifier(): the user chose
+      "Some candidate ranks first even if nothing changes the effect."
+    } else choice_line(x), "\n", sep = "")
   }
   if (!is.null(x$modifier) && is.null(x$curve)) cat("\n", sub("^n", "N", x$status), ".\n", sep = "")
   if (!is.null(x$curve)) {
@@ -442,7 +475,12 @@ plot.bits_modifier <- function(x, ...) {
     ggplot2::scale_fill_manual(values = category_colors[1:2], name = about$treatment) +
     ggplot2::labs(x = x$modifier, y = NULL,
                   title = paste0("Effect of `", about$treatment, "` on `", about$outcome, "`"),
-                  subtitle = paste0(modifier_mode(x), ".\n0 is the average effect. Points: average of a region.",
+                  subtitle = paste0(modifier_mode(x), ".",
+                                    if (identical(x$choice, "unclear")) {
+                                      paste0("\nUnclear choice: another characteristic than `", x$modifier,
+                                             "` may change the effect, or none.")
+                                    },
+                                    "\n0 is the average effect. Points: average of a region.",
                                     if (any(one_arm)) " Hollow: only one arm.",
                                     if (any(!curve$supported)) "\nDashed: outside the range that both arms share.",
                                     if (with_intervals) "\nVertical lines: 95% confidence intervals of these averages."

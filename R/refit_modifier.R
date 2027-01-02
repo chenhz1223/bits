@@ -75,6 +75,7 @@
 #' * `status`: `"ok"`, or why there is no curve.
 #' * `mode`: `"same"`, because the same data are used twice.
 #' * `modifier`: the name of the modifier.
+#' * `choice`: `NULL`, because you chose the modifier. [discover_modifier()] gives `"clear"` or `"unclear"`.
 #' * `ranking`: how the predictors rank by their interaction score with the treatment, or `NULL` if the fit does not
 #'   have all of these pairs.
 #' * `curve`: 101 values of the modifier over its range, the `change` of the effect compared with the average effect,
@@ -151,7 +152,7 @@ check_columns <- function(data, names) {
 # puts a `bits_modifier` together. `second` comes from modifier_model(), or is NULL if there was nothing to estimate
 new_modifier <- function(mode, modifier, ranking, second, design, treatment, adjust, group, patient, df, breaks,
                          formula, warnings, left_out, estimation, discovery = estimation, reason, settings,
-                         interval = "none", status = second$status) {
+                         interval = "none", status = second$status, choice = NULL) {
   size <- function(data) {
     c(rows = nrow(data), patients = if (design$visits) length(unique(data[[patient]])) else nrow(data),
       groups = length(unique(data[[group]])), if (design$yes_no) c(events = sum(data[[design$outcome]])))
@@ -162,8 +163,8 @@ new_modifier <- function(mode, modifier, ranking, second, design, treatment, adj
            " + (1 + ", as_term(treatment), " | ", as_term(group), ")",
            if (design$visits) paste0(" + (1 | ", as_term(patient), ")"))
   }
-  structure(list(status = status, mode = mode, modifier = modifier, ranking = ranking, curve = second$curve,
-                 regions = second$regions, average_effect = second$average_effect,
+  structure(list(status = status, mode = mode, modifier = modifier, choice = choice, ranking = ranking,
+                 curve = second$curve, regions = second$regions, average_effect = second$average_effect,
                  interval = if (interval == "none") list(type = "none", reason = reason)
                             else list(type = interval, level = 0.95, method = "Wald, 1.96 standard errors"),
                  diagnostics = list(rows_left_out = left_out, screen_warnings = warnings, second_model = second$fit),

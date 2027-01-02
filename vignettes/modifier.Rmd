@@ -11,7 +11,7 @@ with age, and the result is useful. In the second, the effect jumps at age 65, a
 data, you would not know which of the two you have. Two shorter examples show several visits per patient and a yes/no
 outcome.
 
-The code is not run when the package is installed. The output below comes from version 0.8.0. Models
+The code is not run when the package is installed. The output below comes from version 0.9.0. Models
 with groups can give slightly different numbers on another computer.
 
 ## The data
@@ -59,7 +59,18 @@ result
 plot(result)
 ```
 
-`bits` chose age in 10 clinics. A linear mixed model then estimated the curve in the 500 patients of the other 10:
+`bits` chose age in 10 clinics. The printed result says how sure this choice is:
+
+```
+The choice is clear: `age` ranks first in 100% of the draws, more than 80%.
+This holds only among these candidates. See ?discover_modifier.
+```
+
+With real data, you will often read UNCLEAR instead, above all with few patients. Then the curve is only a hint,
+because it may be about the wrong characteristic. In our simulation, 99.0% to 99.9% of the clear choices were right,
+depending on the outcome.
+
+A linear mixed model then estimated the curve in the 500 patients of the other 10 clinics:
 
 ```
 Change of the effect in each region, compared with the average effect of 0.475:
@@ -188,7 +199,8 @@ So for patients up to 39.4 years, the estimate is 32 percentage points above the
 
 * The candidates, the split, both seeds, `df` and `breaks`, all fixed before the first fit.
 * How many patients and clinics chose the characteristic, and how many estimated the curve.
-* The ranking of the candidates. One of them ranks first even if nothing changes the effect.
+* The ranking of the candidates, and whether the choice was clear. One of them ranks first even if nothing changes the
+  effect.
 * The number of patients per arm in each region, next to the estimates.
 * That the model lets only one characteristic change the effect. If another one does too, the curve can show a mix.
 

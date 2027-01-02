@@ -48,6 +48,7 @@ An object of class \code{bits_modifier}, a list with:
 \item \code{status}: \code{"ok"}, or why there is no curve.
 \item \code{mode}: \code{"same"}, because the same data are used twice.
 \item \code{modifier}: the name of the modifier.
+\item \code{choice}: \code{NULL}, because you chose the modifier. \code{\link[=discover_modifier]{discover_modifier()}} gives \code{"clear"} or \code{"unclear"}.
 \item \code{ranking}: how the predictors rank by their interaction score with the treatment, or \code{NULL} if the fit does not
 have all of these pairs.
 \item \code{curve}: 101 values of the modifier over its range, the \code{change} of the effect compared with the average effect,

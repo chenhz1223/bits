@@ -75,7 +75,8 @@ patients on average. There are never intervals for single points of the curve.}
 }
 \value{
 An object of class \code{bits_modifier}, as described in \code{\link[=refit_modifier]{refit_modifier()}}. \code{mode} is \code{"clinic"}, \code{"patient"} or
-\code{"same"}, and \code{ranking} has one row per candidate:
+\code{"same"}, \code{choice} is \code{"clear"}, \code{"unclear"}, or \code{NULL} with fewer than two candidates or without a chosen one,
+and \code{ranking} has one row per candidate:
 \itemize{
 \item \code{modifier}: the candidate.
 \item \code{mean}: its average interaction score with the treatment.
@@ -104,8 +105,42 @@ expected with this formula, see \code{\link[=calc.interaction]{calc.interaction(
 If no candidate has a score above 0, or two share the highest score, there is no curve, and \code{status} says why. The
 function never tries the second candidate instead.
 
-\strong{One candidate almost always ranks first, even if nothing changes the treatment effect.} Being chosen is no
-evidence by itself. Look at the curve and at how much data it rests on.
+\strong{Is the choice clear?} One candidate almost always ranks first, even if nothing changes the treatment effect. So
+being chosen is no evidence by itself. The result calls the choice clear if the chosen candidate ranks first in more
+than 80\% of the draws, and otherwise unclear. An unclear choice still gives a curve, but do not build on it.
+
+We found this limit with 2,800 simulated datasets and tested it on 17,900 others:\tabular{ll}{
+   Outcome \tab Clear choices that were right \cr
+   Numeric \tab 1,520 of 1,525 (99.7\%) \cr
+   Several visits \tab 295 of 298 (99.0\%) \cr
+   Yes/no \tab 1,180 of 1,181 (99.9\%) \cr
+}
+
+\itemize{
+\item When nothing changed the effect, 0\% to 1.5\% of the choices were clear, depending on the setting.
+\item \strong{Unclear does not mean wrong.} With a real modifier, 73\% of the unclear choices were right as well. But you
+cannot see which ones, or whether there is a modifier at all.
+\item \strong{Clear choices can be rare} with few patients, above all for U-shapes. With eight correlated candidates and a
+strong change, the choice was clear in this share of 100 datasets per setting:
+}\tabular{lllll}{
+   Data \tab Patients who choose \tab Line \tab U-shape \tab Threshold \cr
+   Numeric \tab 200 \tab 23\% \tab 4\% \tab 42\% \cr
+   Numeric \tab 500 \tab 84\% \tab 63\% \tab 99\% \cr
+   Visits \tab 200 \tab 14\% \tab 5\% \tab 29\% \cr
+   Visits \tab 400 \tab 56\% \tab 14\% \tab 73\% \cr
+   Yes/no \tab 500 \tab 15\% \tab 0\% \tab 61\% \cr
+   Yes/no \tab 1,000 \tab 70\% \tab 24\% \tab 99\% \cr
+}
+
+\itemize{
+\item \strong{Clear holds only among your candidates.} If the real modifier was not one of them, \code{bits} still made a clear
+choice in 6 of 200 datasets, always a wrong one. We tested this with two candidates only. So name every characteristic that is plausible.
+\item If two characteristics change the effect, a clear choice was one of them, but the result does not tell you about
+the other.
+\item We tested 2 to 20 candidates, 200 to 1,000 patients in 10 or 20 clinics in the part that chooses, and the default
+settings of \code{\link[=fit_interaction]{fit_interaction()}}. With fewer patients or other settings, the limit was not tested. With one
+candidate, there is nothing to choose, so the result does not say clear or unclear.
+}
 
 \strong{The price of a split.} Each part has only some of the patients, so the right characteristic is missed more often,
 and the curve is less precise. With \code{split = "clinic"}, each part also has only some of the clinics. An independent

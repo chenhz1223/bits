@@ -1,3 +1,7 @@
+# bits (development version)
+
+* `discover_modifier()` now says if its choice is clear. It is clear if the chosen characteristic ranks first in more than 80% of the draws. The result has a new element `choice`, `print()` says it in words, and `plot()` marks an unclear choice. The choice, the curve and the intervals are the same as before. In a new simulation with 17,900 datasets, 99.0% to 99.9% of the clear choices were right, depending on the outcome, and at most 1.5% of the choices were clear when nothing changed the effect. But with few patients, above all for U-shapes, a clear choice is rare. `?discover_modifier` has the numbers.
+
 # bits 0.8.0
 
 This version opens `refit_modifier()` and `discover_modifier()` to two more kinds of studies: several visits per patient, and yes/no outcomes. The default settings and the way scores are computed have not changed. Two checks in these functions are stricter, see below.
